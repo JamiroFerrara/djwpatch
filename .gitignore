@@ -11,3 +11,8 @@ $R0/
 !/app/resources/app/midi-maps/djw-device.json
 !/app/resources/app/server.js
 !/app/resources/app/server-midi.js
+
+# reference source: every JS and Python file under app/resources (the patch and the Remote Script)
+!/app/resources/**/*.js
+!/app/resources/**/*.py
+/app/resources/**/node_modules/
