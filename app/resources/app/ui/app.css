@@ -1,0 +1,776 @@
+/* app.css - DJ Waveforms UI styles. Extracted from index.html; loaded via <link> in <head>. Bump ?v= with UI_VERSION. */
+  :root { --bg:#08090d; --line:#1b1f2a; --text:#e7ecf5; --dim:#7e879b; --rail-w:clamp(210px, 26vw, 382px);
+    /* THE TOKENS (2026-09-08 pass, docs/library.md 6): one type scale, one sans and one mono stack, a
+       six-step grey ramp over three surfaces, one accent, two radii, two durations, one tracking. Nothing gets a new look;
+       everything gets the same look. A new rule reaches for these first; a literal px, hex or duration needs a reason. */
+    --sans:-apple-system,"SF Pro Text",Inter,system-ui,sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Cascadia Mono",monospace;   /* ui-monospace is Courier New on Windows: name the real faces */
+    --fs-label:10px; --fs-body:11px; --fs-cell:12px; --fs-title:13px;         /* uppercase labels / controls / cells and tree / titles, search, menus */
+    --fw-regular:400; --fw-medium:500; --fw-bold:600;
+    --track:.05em;                                                             /* tracking on uppercase labels */
+    --surf-0:#0a0c11; --surf-1:#11141c; --surf-2:#1e2433; --surf-pop:#141925; /* panel / control / hover fill / floating surface */
+    --grey-1:#2a3140; --grey-2:#3a4760; --grey-3:#5e6678; --grey-4:#7e879b; --grey-5:#aeb6c8; --grey-6:#cdd5e6;   /* line, line strong, dim text, secondary text, text, bright text */
+    --accent:#4f9cf2; --accent-bg:#131c2b; --sel:#1b2742; --sel-hi:#2b3854; --warn:#e0b04a;
+    --gold:#d6aa49; --gold-bg:#241d0e; --gold-line:#8a6d2f; --gold-text:#f2cd7b;   /* ON: the BPM gold for a menu tick; fill, border, text for a lit mode button or chip */
+    --r-ctl:5px; --r-pop:6px;                                                  /* a control / a floating surface (menu, popover) */
+    --bar-h:24px; --bar-fill:#0b0d13;                                          /* the two bars (status bar, the Library's footer): one family, one definition */
+    --t-fast:.12s; --t-slow:.22s; }                                            /* a hover / a morph */
+  * { margin:0; padding:0; box-sizing:border-box; }
+  [hidden] { display:none !important; }   /* the `hidden` attribute must win over any element's own display (e.g. .rs-hint=flex) - otherwise toggling el.hidden does nothing and the element stays visible (was why the "Install Remote Script" CTA never hid) */
+  html,body { height:100%; background:var(--bg); color:var(--text);
+    font:var(--fw-regular) var(--fs-title)/1.4 var(--sans);
+    -webkit-font-smoothing:antialiased; overflow:hidden; user-select:none; }
+  #app { display:flex; flex-direction:column; height:100%; }
+  /* #shell = [ #appCol (decks + library + master) | Settings sidebar ], BETWEEN the full-width header and the
+     full-width status bar: the sidebar spans that whole middle band, and only the column shrinks when it opens -
+     the header icons (incl. the cog) never move. overflow:hidden clips the sidebar as it slides off. */
+  #shell { display:flex; flex:1 1 auto; min-height:0; overflow:hidden; }
+  #appCol { display:flex; flex-direction:column; flex:1 1 auto; min-width:0; min-height:0; }
+  header { display:flex; align-items:center; gap:14px; padding:9px 16px;
+    background:linear-gradient(#11131b,#0c0e14); border-bottom:1px solid var(--line); flex:0 0 auto; white-space:nowrap;
+    container-type:inline-size; container-name:hdr; }
+  header .title { font-weight:600; letter-spacing:.3px; } header .title b { color:#fff; }
+  .stat { display:flex; align-items:baseline; gap:5px; }
+  .stat .v { font-variant-numeric:tabular-nums; font-weight:600; font-size:15px; }
+  .stat .k { color:var(--dim); font-size:10px; text-transform:uppercase; letter-spacing:var(--track); }
+  .bpm .v { color:#d6aa49; }   /* warm-VU gold (matches the warm meter scheme) */
+  .decks .v { color:#ab87ec; }  /* light purple - sits after SNAP in the header */
+  .size .v { color:var(--grey-5); }   /* quiet grey-blue (the header's secondary text) - the last stat in the row stays out of the way; white read as a headline and a colour competed with the three before it */
+  .snap .v { color:#5fd0ff; font-size:15px; }
+  /* BPM/SNAP are SCRUBBABLE: grab and drag left/right to change them (like a DJ pitch fader / quant selector). */
+  .stat.scrub { cursor:default; user-select:none; -webkit-user-select:none; padding:2px 4px; margin:-2px -4px; border-radius:var(--r-ctl); }
+  /* ONE hover for every scrubbable readout (header BPM / SNAP / DECKS and the deck's key chip): a visible 1px outline says
+     "a control". THE CURSOR RULE: the hand means "you can click it" (every button, menu item and the key chip, whose click syncs);
+     a drag-only readout (BPM / SNAP / DECKS) keeps the arrow, and the closed hand shows on any of them only while a drag is HELD.
+     OS resize arrows rejected: they look cheap. The arrow's hotspot sits at its tip, so it reads as missing a button's edge by a
+     pixel or two on macOS; the hand's fingertip hotspot is why the hand feels aligned. That is the cursor image, not CSS. */
+  .stat.scrub:hover, .dp-key:hover { background:#141826; box-shadow:inset 0 0 0 1px #333b50; }
+  .dp-key:hover { cursor:pointer; }
+  .stat.scrub.scrubbing, .dp-key.scrubbing { background:#1d2433; box-shadow:inset 0 0 0 1px #4a5573; cursor:grabbing; }
+  /* REC lives in the STATUS BAR next to the LIVE pill (keeps the header clean). It mirrors the LIVE pill exactly — same
+     10px dot + same caps label — so the two read as a matched pair. Grey (idle) -> cue-palette red (armed), with a soft
+     pulse while Live is actually rolling. */
+  #recStat { flex:0 0 auto; display:flex; align-items:center; gap:6px; cursor:pointer; }
+  #recStat .recdot { width:9px; height:9px; border-radius:50%; background:var(--dim); transition:background .15s, box-shadow .15s; }
+  #recStat .reclabel { color:var(--dim); font-size:10px; text-transform:uppercase; letter-spacing:var(--track); transition:color .15s; }
+  #recStat.on .recdot { background:#e85555; box-shadow:0 0 7px rgba(232,85,85,.7); }
+  #recStat.on .reclabel { color:#e85555; }
+  #recStat.rolling .recdot { animation:recPulse 1.3s ease-in-out infinite; }
+  @keyframes recPulse { 0%,100%{ opacity:1; } 50%{ opacity:.4; } }
+  .spacer { flex:1; }
+  .dot { width:8px; height:8px; border-radius:50%; background:#444; }
+  .dot.on { background:#39d078; }
+  .btn { background:#1a1f2b; color:var(--grey-6); border:1px solid var(--grey-1); border-radius:var(--r-ctl);
+    padding:5px 10px; font:var(--fw-bold) var(--fs-body) var(--sans); cursor:pointer; }
+  .btn:hover { background:#222838; color:#fff; }
+  .btn.on { background:#22304a; color:#fff; border-color:#3c4f6e; }      /* toggle is ON (feature visible) */
+  .btn.on:hover { background:#293a59; color:#fff; }
+  /* ---- header icon row: chrome-less icons (Controls · Library · Nudge · Style · Settings · Refresh). CONSISTENT, monochrome:
+     grey at rest, WHITE on hover, WHITE when active/open (no colour accents). Every icon — including Settings — behaves alike. ---- */
+  .hicons { display:flex; align-items:center; gap:11px; }
+  .ico { background:none; border:0; padding:0; margin:0; cursor:pointer; color:var(--grey-4); line-height:0;
+    display:inline-flex; align-items:center; justify-content:center; transition:color var(--t-fast),transform .05s; }
+  .ico:hover, .ico.on:hover { color:#fff; }
+  .ico:active { transform:scale(.9); }
+  .ico.on { color:#e7ecf5; }                                /* toggle lit / panel open = bright (active), still white on hover */
+  #aotBtn { position:relative; top:1px; }                   /* nudge the pin down 1px so it sits level with the row */
+                                                            /* always-on-top engaged uses the shared .ico.on (white) - consistent with every other header icon */
+  .ico svg { width:18px; height:18px; display:block; }      /* every header icon is one size now - the Settings cog is no longer special-cased larger */
+  /* header icon label (app.js showIcoTip): the icon's name under the pointer, in the header readouts' caption voice (10px
+     caps, tracked) on the same surface the scrubbable readouts light up with on hover. Fixed under the icon; fades in
+     with a 3px rise. pointer-events:none so it never steals the hover that summoned it. */
+  #icoTip { position:fixed; z-index:60; pointer-events:none; white-space:nowrap; transform:translate(-50%, -3px);
+    padding:4px 8px 3px; border-radius:var(--r-ctl); background:#171b26; border:1px solid var(--grey-1); color:var(--grey-6);
+    font:var(--fw-bold) var(--fs-label)/1.2 var(--sans); letter-spacing:.7px; text-transform:uppercase;
+    opacity:0; transition:opacity var(--t-fast) ease, transform var(--t-fast) ease; }
+  #icoTip.show { opacity:1; transform:translate(-50%, 0); }
+  :focus, :focus-visible { outline:none; }     /* NO FOCUS RING ANYWHERE (mouse, keyboard or programmatic): the keyboard belongs to the keyboard map, and Tab never moves focus (app.js TAB NEVER MOVES FOCUS). Rings used to differ by region - none, the Library's accent, the browser default on some Settings fields. Text inputs keep their own border-colour cue, which says where typing goes. */
+  /* header narrows gracefully — shed the least-essential bits so items never clip off the right edge.
+     Container queries on the header itself (= the available width), so it reacts to the real space it has. */
+  @container hdr (max-width:560px){ .title { display:none; } }
+  @container hdr (max-width:420px){ .stat .k { display:none; } }
+
+  /* ---- main split: [ per-deck rail (the "sidebar") | waveform stage ] ---- */
+  #main { position:relative; display:flex; flex:1 1 auto; min-height:0; overflow:hidden; }   /* overflow:hidden clips the rail when it slides off-screen; relative anchors the resize grip */
+  #rail { position:relative; flex:0 0 auto; width:var(--rail-w); display:flex; flex-direction:column;
+    background:#090a0f; border-right:2px solid var(--line); overflow:hidden; }
+  /* drag to resize the sidebar; the grip straddles the divider (grab from either side, no snap) and lives in #main so the
+     rail's overflow:hidden can't clip it. Centered on the 2px border via left = rail width - 1px. Width persists (rail init below). */
+  #railResize { position:absolute; top:0; bottom:0; left:calc(var(--rail-w) - 1px); width:11px; transform:translateX(-50%); cursor:ew-resize; z-index:7; }
+  #railResize.hidden { display:none; }
+  #railResize::after { content:""; position:absolute; left:50%; top:0; bottom:0; width:2px; transform:translateX(-50%); background:transparent; transition:background var(--t-fast); }
+  #railResize:hover::after, #railResize.dragging::after { background:var(--grey-2); }
+  /* Horizontal resize handles that straddle a panel's TOP border: the deck-size divider (under the decks, drag to step
+     them S/M/L/XL) and the master-bar handle (drag to flip compact<->wide). Mirror #railResize so the grab zone is
+     CENTERED on the border (you grab the line, not a strip sitting above it): the element takes NO layout height, an 11px
+     invisible grab zone is centred on the boundary, and a 2px line brightens on hover over the panel's own border.
+     The brightening edge IS the affordance - an always-visible centred grip bar was tried and removed, it did not look
+     like the rest of this UI. */
+  #deckResize, #masterResize { position:relative; flex:0 0 auto; height:0; cursor:ns-resize; z-index:7; }
+  #deckResize::after, #masterResize::after { content:""; position:absolute; left:0; right:0; top:50%; height:11px; transform:translateY(-50%); cursor:ns-resize; }
+  #deckResize::before, #masterResize::before { content:""; position:absolute; left:0; right:0; top:50%; height:2px; transform:translateY(-50%); background:transparent; transition:background var(--t-fast); pointer-events:none; }
+  #deckResize:hover::before, #deckResize.dragging::before, #masterResize:hover::before, #masterResize.dragging::before { background:var(--grey-2); }
+  /* The master handle YIELDS the boundary when the deck-size grip is on the same line (library closed, or the master bar
+     placed directly under the decks) - see boundaryGrips in app.js. No grab zone, no line, no grip: one line, one grip,
+     and no invisible fight over which one the pointer lands on. Settings > Mixer > "Show master knobs" does the same flip. */
+  #masterResize.yield::after, #masterResize.yield::before { display:none; }
+  /* hide = slide the rail off to the LEFT (margin pulls it off; the stage grows to fill). .anim is added one frame after
+     load so the initial state never animates. Transitioning margin keeps the panel contents un-squished as it slides. */
+  #rail.anim { transition:margin-left .3s cubic-bezier(.22, 1.2, .36, 1); }   /* snappy front-load + a little overshoot on landing (more fun than a linear slide) */
+  #rail.hidden { margin-left:calc(-1 * var(--rail-w)); }
+  #stage { position:relative; flex:1 1 auto; min-width:0; min-height:0; overflow:hidden; background:#08090d; }   /* opaque bg (= canvas clear colour): the mixer DRAWER slides the stage OVER the column, so the stage must hide it even on a frame before the canvas has repainted the newly-exposed strip */
+  canvas#cv { position:absolute; inset:0; display:block; width:100%; height:100%; }
+  /* per-lane "loading" panel over the canvas while the server decodes a freshly loaded clip. Pure CSS, so it keeps
+     animating even while the server's event loop stalls; a light veil covers the lane so the old->new swap underneath
+     isn't seen as a jump. Fades in on .in / out on .out (quick). */
+  #loadingLayer { position:absolute; inset:0; pointer-events:none; z-index:6; }
+  /* DECK NOTES (app.js deckNote): a message about one deck, the Loading pill's small second-line pill at the bottom centre of its lane,
+     clear of the playhead; red text for a refusal. A load in flight is the Loading pill itself. */
+  #deckNoteLayer { position:absolute; inset:0; pointer-events:none; z-index:7; overflow:hidden; }
+  .deckNote { position:absolute; left:50%; transform:translateX(-50%); max-width:calc(100% - 48px); margin-bottom:10px; opacity:0; transition:opacity .15s ease;
+    font:var(--fw-medium) 12px/1.3 var(--sans); color:#a8bccf; background:rgba(10,14,20,.82); padding:4px 12px; border-radius:8px;
+    border:1px solid rgba(120,140,170,.16); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .deckNote.show { opacity:1; }
+  .deckNote.error { color:#ff8b8b; border-color:rgba(255,92,92,.28); }
+  .deckLoadChip { position:absolute; left:0; right:0; display:flex; flex-direction:column; gap:7px; align-items:center; justify-content:center; overflow:hidden;
+    background:rgba(8,11,17,.42); opacity:0; transition:opacity .13s ease; }
+  .deckLoadChip.in { opacity:1; }
+  .deckLoadChip.out { opacity:0; }
+  .deckLoadChip::before { content:""; position:absolute; inset:0; background:linear-gradient(100deg, transparent 28%, rgba(57,208,216,.18) 50%, transparent 72%); background-size:200% 100%; animation:dlcSweep 1s linear infinite; }
+  .dlc-txt { position:relative; font-size:15px; font-weight:600; letter-spacing:.01em; color:#eef9fb; background:rgba(10,14,20,.74); padding:9px 18px; border-radius:11px; border:1px solid rgba(120,140,170,.20); box-shadow:0 6px 22px rgba(0,0,0,.40); animation:dlcPulse .85s ease-in-out infinite; }
+  /* the prep runner's honest slow-path note ("Warping in Live... 14s") - sits under the Loading badge */
+  .dlc-note { position:relative; font-size:12px; color:#a8bccf; background:rgba(10,14,20,.66); padding:4px 12px; border-radius:8px; border:1px solid rgba(120,140,170,.14); }
+  @keyframes dlcSweep { from { background-position:120% 0; } to { background-position:-20% 0; } }
+  @keyframes dlcPulse { 0%,100% { opacity:.65; } 50% { opacity:1; } }
+  #hint { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    flex-direction:column; gap:10px; color:var(--dim); text-align:center; padding:40px; }
+  #hint h2 { color:var(--text); font-weight:600; font-size:16px; } #hint.hidden { display:none; }
+  /* ---- bottom status bar: LIVE link (left) + hover hints, app notices, transport warnings + build (right). A deck's own
+     messages are on its lane (.deckNote), the Library's on its footer; the footer shares this bar's height, rule and fill. ---- */
+  #statusbar { flex:0 0 auto; display:flex; align-items:center; gap:12px; height:var(--bar-h); padding:0 12px;
+    background:var(--bar-fill); border-top:1px solid var(--line); font:var(--fw-regular) var(--fs-body) var(--mono); white-space:nowrap; }
+  #statusbar.hidden { display:none; }                        /* "Show status bar" toggle off -> the stage takes its height */
+  /* LIVE link indicator — moved here from the header. The dot's colour is "intelligent": grey=offline, amber=no signal
+     (socket up but Live isn't ticking), green=live, and it glows + pulses while the transport is actually rolling. */
+  #livePill { flex:0 0 auto; display:flex; align-items:center; gap:6px; }
+  #livePill #connstate { color:var(--dim); font-size:10px; text-transform:uppercase; letter-spacing:var(--track); }
+  /* a small, soft dot — no border/ring. Dimmer green at rest; a gentle glow (no ring) + slow pulse only while rolling. */
+  #livePill .dot { width:9px; height:9px; transition:background .2s, box-shadow .2s; }   /* matches the REC dot next to it */
+  #livePill .dot.live { background:#36a35f; }                /* soft green, not full intensity */
+  #livePill .dot.stale { background:#c2853c; }
+  #livePill .dot.off { background:#454a55; }
+  #livePill .dot.playing { background:#41b873; box-shadow:0 0 6px rgba(65,184,115,.5); animation:livePulse 1.7s ease-in-out infinite; }
+  @keyframes livePulse { 0%,100% { opacity:.62; } 50% { opacity:1; } }
+  /* TRIAL pill (unlicensed only): a small amber tag beside the LIVE pill. Fully hidden when licensed/grace. Click
+     opens Settings at the License section. */
+  #trialPill { flex:0 0 auto; cursor:pointer; font:var(--fw-bold) var(--fs-label) var(--sans),sans-serif; letter-spacing:var(--track);
+    color:#f2b50a; background:rgba(242,181,10,.12); border:1px solid rgba(242,181,10,.35); border-radius:var(--r-ctl); padding:2px 6px; }
+  #trialPill[hidden] { display:none; }
+  #trialPill:hover { background:rgba(242,181,10,.2); color:#ffc62e; }
+  #status { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; opacity:0; transition:opacity .15s;
+    color:#ffd24a; font:var(--fw-regular) var(--fs-cell)/1 var(--sans); }   /* hints: yellow. Sans (not the bar's mono) so messages read cleanly, like the search field */
+  #status.show { opacity:1; }
+  #status.error { color:#ff5c5c; font-weight:700; }           /* errors: red, bold */
+  #status.muted { color:#9aa4b8; font-weight:400; }           /* hover hints (icon row): minimal, non-bold grey */
+  #status.warn { color:#f2c24c; font-weight:600; }            /* a non-green library status detail: yellow so an issue stands out from the calm grey hints */
+  #status-build { flex:0 0 auto; color:#5f6b82; font-size:11px; }   /* build: grey, own (unchanged) size, no divider */
+  #status-build.stale { color:#ffb454; cursor:pointer; }
+  #status-build.upd { color:#f2b50a; cursor:pointer; }              /* a newer PUBLIC release exists (distinct from .stale = a deploy/tab mismatch); the "Update Available" link is the primary cue */
+  /* "Update Available" link: sits just left of the version, in the accent gold. Shown only when an update exists AND
+     the "Check for updates" toggle is on (see applyUpdate). Opens the download page in a new tab. */
+  #updateLink { flex:0 0 auto; color:#f2b50a; cursor:pointer; text-decoration:none; font-weight:600; font-size:11px; }
+  #updateLink:hover { color:#ffc62e; text-decoration:underline; }
+  #updateLink[hidden] { display:none; }
+  /* ---- Settings panel (cog) — a right SIDEBAR in #shell beside the app column, spanning header to status bar.
+     Slides in/out on margin-right with the rail's curve (the column grows/shrinks beside it; djAnimSlide re-syncs
+     the canvas during the slide). A white "Settings" title up top (sticky, so it holds while the sections scroll),
+     then an accordion MENU: tiny warm-gold section heads (a touch lighter on hover), one section open at a time,
+     remembered, with a quick grid-rows open/close animation. The surface is a step LIGHTER than the app background
+     (the fader-channel tone) with a thin left border, so the panel reads as its own material - recessed controls
+     (selects, steppers, key input) are re-darkened below to keep their depth. ---- */
+  #settingsPanel { position:relative; flex:0 0 auto; width:320px; margin-right:-320px; overflow-y:auto; overflow-x:hidden;
+    background:#10151e; border-left:1px solid #262e3e; padding:0 16px 14px;
+    font:var(--fw-regular) var(--fs-cell)/1.45 var(--sans); color:var(--grey-6); }
+  #settingsPanel.anim { transition:margin-right .3s cubic-bezier(.22, 1.2, .36, 1); }   /* the deck rail's slide, mirrored right (the overshoot gap only ever flashes the near-identical app background) */
+  #settingsPanel.open { margin-right:0; }
+  #settingsPanel .set-panel-head { position:sticky; top:0; z-index:3; background:#10151e;   /* the panel title: white, echoing the 40px header band above it */
+    display:flex; align-items:center; height:40px; font-size:13px; font-weight:700; color:#f2f5fa; letter-spacing:.2px;
+    border-bottom:1px solid #1b2130; margin-bottom:3px; }
+  #settingsPanel .set-head { font-size:10.5px; text-transform:uppercase; letter-spacing:1px; color:#d6aa49;   /* warm-VU gold, open AND closed */
+    font-weight:700; margin:0; padding:7px 0; cursor:pointer; user-select:none; transition:color var(--t-fast); }
+  #settingsPanel .set-head:hover { color:#f2cd7b; }   /* a touch lighter on hover - the section names invite the click */
+  /* quiet group captions inside a section (General: Layout / Decks / Library) - smaller and dimmer than the gold section
+     names, so the hierarchy reads section > group > row without a second colour */
+  #settingsPanel .set-group { font-size:10px; text-transform:uppercase; letter-spacing:var(--track); font-weight:600; color:#6b7488; padding:12px 0 3px; }
+  #settingsPanel .set-group:first-child { padding-top:6px; }
+  /* accordion open/close: ONE simple simultaneous morph, nothing staggered - the opening section reveals its
+     content top-down, the closing one hides it, same duration both ways so every element glides ONCE straight to
+     its final position. The body's height transitions 0 <-> auto natively via interpolate-size (Chromium 129+;
+     this is a Chrome/Electron-only app). Do NOT use the grid-rows 1fr<->0fr trick here: Chrome mis-interpolates
+     the mixed `auto 1fr` track list - the HEAD row inflates mid-flight (measured 30px -> 88px), shoving the body
+     down and making the content slide up from the bottom instead of staying glued under its heading. */
+  #settingsPanel { interpolate-size: allow-keywords; }
+  #settingsPanel .set-sec > .set-body { height:auto; padding:1px 0 8px; overflow:hidden;
+    transition:height .2s ease, padding .2s ease, visibility .2s; }
+  #settingsPanel .set-sec[data-collapsed] > .set-body { height:0; visibility:hidden; padding-top:0; padding-bottom:0; }
+  #settingsPanel .set-divider { display:none; }   /* section dividers dropped - kept in the DOM for old injectors, never drawn */
+  /* a row = text block on the left, control on the right, vertically centred */
+  #settingsPanel .set-item { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:9px 0; }
+  #settingsPanel .set-item + .set-item { border-top:1px solid #1b2130; }   /* row hairline, nudged up with the lighter panel surface */
+  /* a FULL-WIDTH stacked item (Diagnostics "Bridge & startup report"): title, one-line status, then the buttons row -
+     the status gets the whole panel width instead of being crammed into a narrow left column beside the buttons. */
+  #settingsPanel .set-item.set-block { flex-direction:column; align-items:stretch; gap:10px; }
+  #settingsPanel .set-item.set-block .set-block-ctl { justify-content:flex-start; }
+  #settingsPanel .set-text { min-width:0; }
+  #settingsPanel .set-title { color:#e7ecf5; font-weight:500; }
+  #settingsPanel .set-desc { color:#6b7488; font-size:11px; line-height:1.4; margin-top:3px; }
+  /* number input with - / + stepper buttons. The whole group self-aligns to the row TITLE (not the centre of the
+     title+desc block); the square buttons stretch to match the input's height. */
+  #settingsPanel .num-stepper { display:flex; align-items:stretch; gap:6px; flex:0 0 auto; align-self:flex-start; margin-top:-4px; }
+  /* all stepper number inputs share one look (dark, centred, no native spinner) - the mixer's Deck knobs /
+     Master knobs steppers use this class. */
+  #settingsPanel .num-stepper input { width:46px; text-align:center; font:var(--fw-bold) var(--fs-cell) var(--mono); color:#e7ecf5; flex:0 0 auto;
+    background:#0b0e15; border:1px solid #283041; border-radius:var(--r-pop); padding:5px 6px; outline:none; -moz-appearance:textfield; appearance:textfield; }   /* darker than the panel surface = recessed */
+  #settingsPanel .num-stepper input:focus { border-color:var(--grey-2); color:#fff; }
+  #settingsPanel .num-stepper input::-webkit-inner-spin-button, #settingsPanel .num-stepper input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+  #settingsPanel .step-btn { width:26px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; padding:0;
+    background:#1a1f2b; color:var(--grey-6); border:1px solid var(--grey-1); border-radius:var(--r-ctl); font:var(--fw-bold) 16px/1 var(--sans); cursor:pointer;
+    user-select:none; transition:background var(--t-fast),color var(--t-fast),border-color var(--t-fast); }
+  #settingsPanel .step-btn:hover { background:#222838; color:#fff; }   /* identical to the Edit (.set-btn) hover */
+  /* toggle SWITCH (replaces the bare checkbox). Self-aligns to the TOP of its row so it lines up with the row
+     TITLE, not the centre of the title+description block; a touch shorter than before. ON = yellow (the accent). */
+  #settingsPanel .switch { position:relative; display:inline-block; width:40px; height:20px; flex:0 0 auto; cursor:pointer;
+    align-self:flex-start; margin-top:-1px; }
+  #settingsPanel .switch input { position:absolute; opacity:0; width:0; height:0; }
+  #settingsPanel .switch .track { position:absolute; inset:0; border-radius:10px; background:var(--grey-1); transition:background var(--t-slow); }
+  #settingsPanel .switch .track::after { content:""; position:absolute; top:3px; left:3px; width:14px; height:14px; border-radius:50%;
+    background:#c2ccdd; transition:transform var(--t-slow), background var(--t-slow); box-shadow:0 1px 2px rgba(0,0,0,.4); }
+  #settingsPanel .switch input:checked + .track { background:#d6aa49; }   /* warm-VU gold */
+  #settingsPanel .switch input:checked + .track::after { transform:translateX(20px); background:#fff; }
+  /* style row controls — preset picker (dropdown) + Edit */
+  #settingsPanel .set-style-ctl { display:flex; align-items:center; gap:10px; flex:0 0 auto; }
+  #settingsPanel .set-select { max-width:150px; background:#0b0e15; color:#e7ecf5; border:1px solid #283041; border-radius:var(--r-ctl);
+    font:var(--fw-bold) var(--fs-cell) var(--sans); padding:5px 8px; outline:none; cursor:pointer; }
+  #settingsPanel .set-select:focus { border-color:var(--grey-2); color:#fff; }
+  #settingsPanel .set-btn { background:#1a1f2b; color:var(--grey-6); border:1px solid var(--grey-1); border-radius:var(--r-ctl);
+    padding:5px 14px; font:var(--fw-bold) var(--fs-body) var(--sans); cursor:pointer; transition:background var(--t-fast),color var(--t-fast),border-color var(--t-fast); }
+  #settingsPanel .set-btn:hover { background:#222838; color:#fff; }
+  #settingsPanel a.set-btn { text-decoration:none; display:inline-block; }   /* the Updates "Download" link wears the button skin without an underline */
+  #settingsPanel .set-btn.on { background:#d6aa49; color:#0d0f16; border-color:transparent; }       /* editor open = warm-VU gold */
+  #settingsPanel .set-btn.on:hover { background:#e6bd5c; color:#0d0f16; }
+  #styleEditorMount { margin-top:2px; }
+  /* performance HUD (Settings > Show performance overlay): compact readout pinned to the stage's top-right.
+     pointer-events none - it must never eat a waveform drag; z-index above the canvas, below panels/menus. */
+  #perfHud { position:absolute; top:8px; right:10px; z-index:30; pointer-events:none;
+    background:rgba(8,9,13,.84); border:1px solid #262c3a; border-radius:var(--r-pop); padding:7px 9px;
+    font:var(--fw-regular) var(--fs-body)/1.5 var(--mono); color:#9fb0c8; white-space:pre; }
+  #perfHud canvas { display:block; margin-top:5px; opacity:.9; }
+  #settingsPanel { scrollbar-width:thin; scrollbar-color:var(--grey-1) transparent; }
+  #settingsPanel::-webkit-scrollbar { width:9px; }
+  #settingsPanel::-webkit-scrollbar-thumb { background:#222838; border:2px solid #10151e; border-radius:6px; }
+  /* danger button (Reset all settings) - muted until hover so it doesn't shout, then reads clearly destructive */
+  #settingsPanel .set-btn.danger { color:#e6909a; border-color:#48262e; background:#1c1418; }
+  #settingsPanel .set-btn.danger:hover { background:#3a1620; color:#ffd9de; border-color:#7a3b46; }
+  #settingsPanel .set-btn.danger-armed { background:#5a1e28; color:#ffd9de; border-color:#9a4250; }   /* two-tap confirm armed (Clear cache / Deactivate) */
+  /* ---- License section (trial: enter a key; licensed/grace: deactivate) ---- */
+  #settingsPanel #licTrial { display:flex; flex-direction:column; gap:11px; }   /* even spacing: key row, error, then the Purchase button (gives the key row a proper bottom margin) */
+  #settingsPanel #licBlock .lic-key-row { display:flex; gap:8px; }
+  #settingsPanel #licKeyInput { flex:1 1 auto; min-width:0; background:#0b0e15; color:#e7ecf5; border:1px solid #283041; border-radius:var(--r-ctl);
+    font:var(--fw-medium) var(--fs-cell) var(--mono); padding:6px 9px; outline:none; }
+  #settingsPanel #licKeyInput:focus { border-color:var(--grey-2); color:#fff; }
+  #settingsPanel #licKeyInput::placeholder { color:#5e6679; }
+  #settingsPanel #licBlock .lic-err { color:#ff6b7a; font-size:11.5px; line-height:1.4; }
+  #settingsPanel #licBlock .lic-err[hidden] { display:none; }
+  /* "Purchase a license" wears the gold accent button skin (self-aligned left, not full width) */
+  #settingsPanel #licBlock .lic-buy { align-self:flex-start; display:inline-block; background:#d6aa49; color:#0d0f16; border:1px solid transparent;
+    border-radius:var(--r-ctl); padding:6px 14px; font:var(--fw-bold) var(--fs-body) var(--sans); text-decoration:none; cursor:pointer; transition:background var(--t-fast),color var(--t-fast); }
+  #settingsPanel #licBlock .lic-buy:hover { background:#e6bd5c; color:#0d0f16; text-decoration:none; }
+  #settingsPanel #licManage[hidden], #settingsPanel #licTrial[hidden] { display:none; }
+  /* ---- confirmation modal (Reset all settings) ---- */
+  .modal-scrim { position:fixed; inset:0; z-index:50; display:flex; align-items:center; justify-content:center;
+    background:rgba(4,5,9,.62); backdrop-filter:blur(2px); padding:24px; }
+  .modal-scrim[hidden] { display:none; }
+  .modal-card { width:min(440px,100%); background:var(--surf-1); border:1px solid var(--grey-1); border-radius:14px;
+    box-shadow:0 20px 60px rgba(0,0,0,.6); padding:22px 22px 18px; animation:modalPop var(--t-slow) ease-out; }
+  @keyframes modalPop { from { opacity:0; transform:translateY(6px) scale(.985); } to { opacity:1; transform:none; } }
+  .modal-title { font:var(--fw-bold) 17px var(--sans); color:#f0f3f9; margin:0 0 14px; }
+  .modal-body { display:flex; flex-direction:column; gap:12px; }
+  .modal-keep, .modal-nuke { border-radius:10px; padding:11px 13px; }
+  .modal-keep { background:rgba(45,180,120,.08); border:1px solid rgba(45,180,120,.28); }
+  .modal-nuke { background:#0d1018; border:1px solid #232a38; }
+  .modal-keep-head, .modal-nuke-head { font:var(--fw-bold) var(--fs-label) var(--sans); text-transform:uppercase; letter-spacing:var(--track); margin-bottom:5px; }
+  .modal-keep-head { color:#54c98e; }
+  .modal-nuke-head { color:var(--grey-5); }
+  .modal-keep div:last-child { color:var(--grey-6); font-size:13px; line-height:1.45; }
+  .modal-keep b { color:#fff; }
+  .modal-nuke ul { margin:0; padding-left:17px; color:#9aa3b6; font-size:12.5px; line-height:1.55; }
+  .modal-note { color:#6b7387; font-size:11.5px; padding:0 1px; }
+  .modal-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:18px; }
+  .modal-btn { border:1px solid var(--grey-1); background:#1a1f2b; color:var(--grey-6); border-radius:8px;
+    padding:8px 16px; font:var(--fw-bold) var(--fs-cell) var(--sans); cursor:pointer; transition:background var(--t-fast),color var(--t-fast),border-color var(--t-fast); }
+  .modal-btn:hover { background:#222838; color:#fff; }
+  .modal-btn.danger { background:#b23a4a; border-color:transparent; color:#fff; }
+  .modal-btn.danger:hover { background:#cc4456; }
+  .modal-btn.accent { background:#f2b50a; border-color:transparent; color:#0d0f16; }   /* primary action (Open Settings on the trial pause) */
+  .modal-btn.accent:hover { background:#ffc62e; color:#0d0f16; }
+  .modal-btn:disabled { opacity:.55; cursor:default; }
+  /* in-place hot-cue rename editor — opened over a cue chip on double-click; bg/fg coloured to the cue at open time */
+  #cueRename { position:absolute; display:none; z-index:8; height:18px; padding:0 6px; box-sizing:border-box;
+    font:var(--fw-bold) var(--fs-body) var(--sans); text-align:center; color:#0a0410; background:#fff;
+    border:1px solid rgba(8,11,16,.55); border-radius:var(--r-ctl); outline:none; box-shadow:0 2px 9px rgba(0,0,0,.55); }
+
+  /* ---- THE ONE RIGHT-CLICK MENU: deck (.dpMenu), hot cue (.cueMenu), Library (.libMenu), mixer (.mxMenu). A tick slot sits
+     before the label and lights gold. A menu holding a name field or swatches keeps 8px padding and pulls its rows out 4px,
+     so every row's text starts at the same inset. ---- */
+  .dpMenu, .libMenu, .cueMenu, .mxMenu { position:fixed; padding:4px; background:var(--surf-pop); border:1px solid var(--grey-1);
+    border-radius:var(--r-pop); box-shadow:0 12px 32px rgba(0,0,0,.55); font:var(--fw-regular) var(--fs-title)/1.4 var(--sans); color:var(--grey-6);
+    user-select:none; max-height:70vh; overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--grey-1) #0e131d; }
+  .dpMenu, .libMenu { z-index:200; min-width:178px; }
+  .cueMenu { z-index:80; width:max-content; padding:8px; max-height:80vh; }
+  .mxMenu { z-index:60; width:max-content; padding:8px; }
+  .dpMenuItem, .libMenuItem, .cueMenuItem, .mxMenuItem, .mxMenuHead { display:flex; align-items:center; gap:8px; padding:6px 10px;
+    border-radius:var(--r-ctl); cursor:pointer; white-space:nowrap; }
+  .cueMenu > .cueMenuItem, .mxMenu > .mxMenuItem, .mxMenu > .mxMenuHead { margin:0 -4px; }
+  :is(.dpMenuItem, .libMenuItem, .cueMenuItem, .mxMenuItem):not(.disabled):not(.header):not(.dim):hover { background:var(--surf-2); }
+  :is(.dpMenuItem, .libMenuItem, .cueMenuItem, .mxMenuItem).danger:hover { background:#3a2230; color:#ff9db0; }
+  :is(.dpMenuItem, .libMenuItem, .mxMenuItem).disabled, .mxMenuItem.dim { color:var(--grey-3); cursor:default; }
+  .dpMenuItem.header, .libMenuItem.header, .mxMenuHead { color:var(--grey-4); font:var(--fw-bold) var(--fs-label) var(--sans); text-transform:uppercase;
+    letter-spacing:var(--track); cursor:default; padding:8px 10px 4px; max-width:280px; overflow:hidden; text-overflow:ellipsis; }
+  .libMenuSep, .cueMenuSep, .mxMenuSep { height:1px; background:var(--grey-1); margin:4px 6px; }
+  .cueMenuSep, .mxMenuSep { margin:6px 2px; }
+  .dpMenuChk, .libMenuChk, .cueMenuChk { width:14px; height:14px; flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; color:var(--gold); }
+  .cueMenuItem:not(.on) .cueMenuChk svg { visibility:hidden; }
+  .mxMenuItem::before { content:""; width:14px; height:14px; flex:0 0 auto; }   /* the mixer's rows draw their slot in CSS */
+  .mxMenuItem.cur::before { background:var(--gold);
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center/14px no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center/14px no-repeat; }
+  /* hot-cue menu: inline rename + a compact 8x2 colour grid + Fill / Reset / Delete */
+  .cueMenuName { display:block; width:100%; box-sizing:border-box; height:25px; margin-bottom:8px; padding:0 8px;
+    font:var(--fw-bold) var(--fs-cell) var(--sans); color:#fff; background:#0a0d14; border:1px solid #3f5176; border-radius:var(--r-ctl); outline:none; }
+  .cueMenuName:focus { box-shadow:0 0 0 2px rgba(63,81,118,.30); }
+  .cueMenuSw { display:grid; grid-template-columns:repeat(8, 19px); gap:4px; }
+  .cueMenuSw button { width:19px; height:19px; padding:0; border:1px solid rgba(255,255,255,.12); border-radius:var(--r-ctl); cursor:pointer; }
+  .cueMenuSw button:hover { outline:2px solid #6c96ff; outline-offset:1px; position:relative; z-index:1; }
+  .cueMenuSw button.cur { outline:2px solid #fff; outline-offset:1px; }
+  /* the two chip rows that govern what a cue PRESS does: Loop (jump here and loop) and Warp (the mode its section plays in).
+     One look, one clear gesture - click the lit chip to clear it. The captions keep two adjacent strips from reading as one. */
+  .cueMenuRow { display:grid; gap:4px; }
+  .cueMenuRow + .cueMenuRow { margin-top:7px; }
+  .cueMenuRowLab { font:var(--fw-bold) var(--fs-label) var(--sans); color:var(--grey-4); text-transform:uppercase; letter-spacing:var(--track); }   /* same header voice as the other right-click menus */
+  .cueMenuLoop { display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; }    /* per-cue LOOP: the Loop pads' own eight lengths */
+  .cueMenuModes { display:grid; grid-template-columns:repeat(3, 1fr); gap:4px; }   /* per-cue WARP MODE: six of Live's modes, the lit one is the cue's */
+  .cueMenuLoop button,
+  .cueMenuModes button { height:22px; padding:0 6px; font:var(--fw-bold) var(--fs-label) var(--sans),sans-serif; color:var(--grey-6); background:#1b2230; border:1px solid var(--grey-1); border-radius:var(--r-ctl); cursor:pointer; white-space:nowrap; }
+  .cueMenuLoop button:hover,
+  .cueMenuModes button:hover { background:#222c3d; border-color:#3d4a63; color:#eef2f8; }
+  .cueMenuLoop button.cur,
+  .cueMenuModes button.cur { background:var(--gold-bg); border-color:var(--gold-line); color:var(--gold-text); }
+  .cueMenuLoop.off,
+  .cueMenuModes.off { opacity:.4; pointer-events:none; }                          /* unwarped clip: nothing to switch */
+  .cueMenuRow .cueMenuItem { margin:0 -6px; padding:5px 6px; }                    /* Loop when reached: text lines up with the chips above it */
+  .cueMenuItem.off { opacity:.4; pointer-events:none; }
+  .pasteMenu { min-width:132px; }   /* one-item right-click Paste on the license field: give it a real menu width, not a tiny chip */
+  .dpMenuNote { margin-left:auto; padding-left:14px; color:var(--grey-3); font-size:11px; }
+  .dpMenuItem.dim { cursor:default; }
+  .dpMenuChips { display:flex; gap:4px; padding:0 10px 6px 32px; }   /* stem deck size: the count chips under their item, text-aligned with the labels */
+  .dpMenuChips button { min-width:26px; height:22px; padding:0 6px; font:var(--fw-bold) var(--fs-label) var(--sans); color:var(--grey-6); background:#1b2230;
+    border:1px solid var(--grey-1); border-radius:var(--r-ctl); cursor:pointer; }
+  .dpMenuChips button:hover { background:#222c3d; border-color:#3d4a63; color:#eef2f8; }
+  .dpMenuChips button:disabled { opacity:.45; cursor:default; }   /* the deck is playing: the server refuses the change */
+  .dpMenuChips button:disabled:hover { background:#1b2230; border-color:var(--grey-1); color:var(--grey-6); }
+  .dpMenuChips button.cur { background:var(--gold-bg); border-color:var(--gold-line); color:var(--gold-text); }   /* right-aligned note: "deck 3" = another deck holds this Live track (picking it swaps) */
+
+  /* ---- per-deck control panel (one per lane; flex:1 => height tracks the canvas lane exactly) ---- */
+  .deckPanel { position:relative; flex:1 1 0; min-height:0; display:flex; flex-direction:column;
+    gap:7px; padding:9px 11px 9px 14px; border-bottom:1px solid #05060a; overflow:hidden;   /* a touch more left inset (breathing room the old colour bar used to give) */
+    justify-content:flex-start; }
+  /* responsive: rows are shown/hidden by JS (sizeRailPanels) via .no-* classes measured from clientHeight — reliable,
+     unlike the container-query height which mis-measured on these flex:1 panels and hid content even with room to spare.
+     Priority (kept longest -> dropped first): name+BPM > len/rem/cue/KEY > minimap > transport > cue pad. */
+  .deckPanel.no-pad   .dp-pad   { display:none; }
+  .deckPanel.no-mini  .dp-mini  { display:none; }
+  .deckPanel.no-times .dp-times { display:none; }
+  .deckPanel.no-tr    .dp-tr    { display:none; }
+  /* deck-size presets: the rows shown are driven by the .no-* classes (set from the preset in sizeRailPanels). M now keeps
+     the SAME rows as L minus the cue/jump/loop pad (full minimap incl.), so it reads as L with one fewer knob row. */
+  .deckPanel:last-child { border-bottom:none; }
+  /* EMPTY deck: show the SAME controls as a loaded deck, greyed and inert - a clean dark "disabled" surface that matches
+     the mixer's empty strips, instead of a lone "no active clip" line. Sections stay laid out (top-aligned, like a loaded
+     deck); everything is click-through so nothing is interactive until a clip loads. The cue-pad SLOTS keep the loaded
+     deck's look (dimmer empty-slot placeholders, full strength); the inactive bits (name, times, transport, mode toggle) dim. */
+  .deckPanel.empty .dp-head, .deckPanel.empty .dp-times,
+  .deckPanel.empty .dp-tr, .deckPanel.empty .dp-pad-mode { opacity:.5; }
+  .deckPanel.empty .dp-head, .deckPanel.empty .dp-times, .deckPanel.empty .dp-mini,
+  .deckPanel.empty .dp-tr, .deckPanel.empty .dp-pad { pointer-events:none; }
+  /* ...except the transport ROW itself, which stays hit-testable so its right-click "which controls show" menu
+     opens on an empty deck too (choosing the layout needs no clip). The BUTTONS stay inert. */
+  .deckPanel.empty .dp-tr { pointer-events:auto; }
+  .deckPanel.empty .dp-tr button[data-a] { pointer-events:none; }
+  .deckPanel.empty .dp-name { color:#6b7488; pointer-events:auto; }   /* the NAME stays hit-testable on an empty deck: its right-click picks which Live track the deck follows, which is exactly what an empty deck needs */
+  .deckPanel.empty .dp-times .cue b { color:var(--dim); }   /* no track -> NEXT CUE reads grey like len/rem, not the cyan of a real cue time */
+  /* minimap: the REAL overview container (same dark background, height, rounded corners) - just no waveform drawn into it. */
+  .deckPanel.empty .dp-mini .ph { display:none; }   /* no playhead tick on an empty deck's blank overview */
+  .dp-msg { display:none; }
+
+  .dp-head { display:flex; align-items:baseline; gap:9px; flex:0 0 auto; }
+  .dp-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    font-weight:600; font-size:13px; color:#c4ccd9; letter-spacing:.2px; }   /* soft grey - easier on the eye than near-white, still well above the dim len/rem/cue text */
+  .dp-bpm { font:var(--fw-bold) var(--fs-cell) var(--mono); color:#d6aa49; font-variant-numeric:tabular-nums; }   /* warm-VU gold */
+  /* the key chip: sounding Camelot key (colour inline), same size as the BPM, plus the dim shift suffix; a KEY SHIFT scrub control */
+  .dp-key { font:var(--fw-bold) var(--fs-cell) var(--mono); letter-spacing:.3px; font-variant-numeric:tabular-nums; cursor:default; user-select:none; -webkit-user-select:none; touch-action:none; padding:1px 4px; margin:-1px -4px; border-radius:var(--r-ctl); }
+  .dp-key .dp-keysh { color:var(--dim); font-size:8.5px; margin-left:3px; letter-spacing:0; }
+  .dp-key .dp-keysh:empty { display:none; }
+  .dp-key.nokey .dp-keyv { color:var(--dim); }
+  .dp-key.insync .dp-keysh { color:#5fd0ff; }   /* the shift lands compatible with a playing deck (Serato lights Key Sync the same way) */
+  .dp-key.off { opacity:.45; }   /* unwarped, or the section plays in Re-Pitch: the hint says which */
+
+  /* len / rem / cue on the left, KEY glued to the right; wraps gracefully on a narrow rail instead of clipping */
+  .dp-times { display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 11px; flex:0 0 auto; font:var(--fw-bold) var(--fs-cell) var(--mono);
+    color:#c2ccdd; font-variant-numeric:tabular-nums; }
+  .dp-times .key { margin-left:auto; }              /* glue KEY to the right edge (sits right under the BPM) */
+  .dp-times .key[hidden] { display:none; }
+  .dp-times .wm[hidden] { display:none; }
+  .dp-times .wm b { color:#c9a3ff; }               /* the warp mode now playing (shown only on tracks with per-cue modes) */
+  .dp-times .lbl { color:var(--dim); font-size:8.5px; font-weight:700; text-transform:uppercase;
+    letter-spacing:.7px; margin-right:4px; }
+  .dp-times .len b, .dp-times .rem b { color:var(--dim); } .dp-times .cue b { color:#5fd0ff; }
+  .dp-times .lp[hidden] { display:none; }
+  .dp-times .lp b { color:#f2a54c; }                /* amber, the same language the loop bracket already speaks */
+  .dp-times .rem b.rem-warn { color:#f2c24c; font-weight:700; }   /* under 1 min remaining: yellow */
+  .dp-times .rem b.rem-crit { color:#ff5c5c; font-weight:700; }   /* under 30 s remaining: red */
+
+  .dp-mini { position:relative; flex:0 0 auto; height:var(--mini-h,46px); border-radius:var(--r-ctl); overflow:hidden;
+    background:rgba(6,8,12,.92); border:1px solid rgba(255,255,255,.07); cursor:pointer; }   /* fixed size — never stretches */
+  .dp-mini canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .dp-mini .ph { position:absolute; top:0; bottom:0; left:0; width:2px; margin-left:-1px; background:#fff;
+    box-shadow:0 0 0 1px rgba(0,0,0,.55); transform:translateX(0); will-change:transform; pointer-events:none; }   /* WHITE, full-height, and CENTRED on the true position (margin-left = -half-width): red-on-black read low-contrast and the left-edge anchor made the needle sit ~1px right of the playhead. The 1px dark ring keeps it visible over bright waveform sections too. */
+
+  .dp-tr { display:flex; align-items:center; gap:7px; flex:0 0 auto; }   /* no margin-top:auto — the minimap grows to fill, so transport sits right under it (no gap) */
+  /* COMPACT transport (the S preset, .ctr set by layoutCompact): one clean row = play/stop, the overview stretched
+     between them, the key at the right end. Buttons shrink and the inlined overview matches their height exactly, so
+     the row reads as one aligned strip; cue/prev/next/unload wait for M and up. Heights match S_TR_H in app.js. */
+  .deckPanel.ctr .dp-tr { gap:6px; }
+  .deckPanel.ctr .dp-tr button { width:26px; height:20px; border-radius:var(--r-ctl); }
+  .deckPanel.ctr .dp-tr button svg { width:12px; height:12px; }
+  .deckPanel.ctr .dp-tr button[data-a="cue"], .deckPanel.ctr .dp-tr button[data-a="prev"],
+  .deckPanel.ctr .dp-tr button[data-a="next"], .deckPanel.ctr .dp-tr button[data-a="unload"],
+  .deckPanel.ctr .dp-tr button[data-a="cuep"] { display:none; }   /* the CUE text button too: 26px wide leaves ~20px of content for "CUE" at bold 9.5px, so it spilled. Its MIDI action and the Q/A/Z keys work whether or not the button is on screen */
+  .deckPanel.ctr .dp-tr .dp-mini { flex:1 1 auto; min-width:0; height:20px; }
+  .deckPanel.ctr .dp-tr .key { flex:0 0 auto; margin-left:1px; }
+  .dp-tr button { display:inline-flex; align-items:center; justify-content:center; width:32px; height:27px;
+    background:#292f3e; border:1px solid #3b475e; border-radius:var(--r-ctl); color:#c4cde0; cursor:pointer;
+    transition:background var(--t-fast),color var(--t-fast),border-color var(--t-fast),transform .05s; }
+  .dp-tr button:hover { background:#3a4254; color:#fff; border-color:#44516c; }
+  .dp-tr button:active { transform:scale(.93); }
+  /* play triangle (deck NOT playing) uses the default button colour like the others; only the PAUSE state (playing) is clip-coloured.
+     The :not() gate matters: during a cue preview the deck IS playing, but the button is a drop target (below) - the clip-colour
+     fill used to win on specificity and swallow the whole affordance, so dragging onto Play changed nothing on screen. */
+  .deckPanel.playing .dp-tr button[data-a="play"]:not(.cup-ready):not(.cup-over) { background:var(--accent,#39d0d8); color:#06080c; border-color:transparent; }
+  .dp-tr button.disabled { color:#4d5567; pointer-events:none; }   /* no adjacent clip -> keep the chip (bg+border), just grey the icon */
+  /* transport CUE: a TEXT button (v1.43 - the flag glyph is gone), hidden unless the Settings toggle shows it */
+  .dp-tr button.cue-txt { font:var(--fw-bold) var(--fs-label) var(--sans); letter-spacing:var(--track); padding:0 2px; }
+  /* CUE PREVIEW - one colour language across the gesture: METER AMBER (#f2c24c, the same amber the VU meters and the
+     "under a minute left" readout use) = "this playback is on loan, it ends when you let go". The held pad / CUE button fills amber (pressed, below), and the deck's Play button turns
+     into the drop target for the drag-to-Play latch:
+       cup-ready = DASHED amber outline + a calm pulse (app.js drives the pulse via WAAPI, like every other quant-wait
+                   animation here - a CSS @keyframes gets reset by the rail's ~5Hz recalcs)
+       cup-over  = SOLID amber fill, dark glyph = "release here and it keeps playing"
+     Driven by the hold state, NOT :hover: the pad holds pointer capture, so the button never sees a real hover.
+     GROW while the gesture is live: a bigger, easier drop target. The scale is honest - cueHoldMove hit-tests
+     getBoundingClientRect(), which includes the transform, so the enlarged button IS the enlarged drop zone (no
+     separate fudge). ONE scale for ready and over, so crossing the boundary only firms the fill, never jumps size
+     (edge jitter). The scale is STATIC, not pulsing - a breathing size would wobble the hit-rect and strobe the
+     over/not-over test; the calm opacity pulse (app.js) carries the "waiting" feel instead. position+z-index lift
+     it clear of the CUE/Stop neighbours as it swells into the gaps. */
+  .dp-tr button.cup-ready, .dp-tr button.cup-over {
+    transform:scale(1.24); position:relative; z-index:3;
+    transition:transform .18s cubic-bezier(.22,.85,.32,1.08), background var(--t-fast), color var(--t-fast), border-color var(--t-fast); }
+  .dp-tr button.cup-ready { background:#241d10; color:#f2c24c; border:1px dashed #f2c24c; }
+  .dp-tr button.cup-over  { background:#f2c24c; color:#0a0410; border:1px solid #f2c24c; }
+  /* the CUE button while its hold is DOWN (pointer, MIDI or keyboard) - same amber, solid = engaged */
+  .dp-tr button.cue-txt.held { background:#f2c24c; color:#0a0410; border-color:transparent; }
+  /* Unload (eject): a destructive clear, so it hints red on hover and uses an inline two-tap confirm - the armed
+     ".confirm" state turns solid red with a check glyph ("click again"). */
+  .dp-tr button[data-a="unload"]:hover { background:#3a2330; color:#ffd2da; border-color:#6e3144; }
+  .dp-tr button[data-a="unload"].confirm,
+  .dp-tr button[data-a="unload"].confirm:hover { background:#b5384a; color:#fff; border-color:#d4566a; }
+  /* CUE (headphones): routed to the cue/PFL output -> SAME bold treatment as the playing PAUSE button (solid clip-colour fill, dark glyph, no border) so an active control always reads the same. Hidden entirely when Live is in plain Solo mode. */
+  .dp-tr button[data-a="cue"].on { background:var(--accent,#39d0d8); color:#06080c; border-color:transparent; }
+  body.solomode .dp-tr button[data-a="cue"] { display:none; }
+  /* the quant-wait pulse (the clicked button fades in-out until the command lands) is driven by the Web Animations API in
+     armTxn(), NOT a CSS @keyframes: a CSS animation got reset to 0 by the rail's ~5Hz style recalcs -> a rapid flicker. */
+
+  /* performance pad: ONE button grid whose function (cue points / beat-jump / loop) is chosen by the mode switch on the
+     right. 8 slots, laid out 4-per-row. Replaces the old bare cue strip. */
+  .dp-pad { display:flex; gap:6px; flex:0 0 auto; align-items:stretch; margin-top:2px; }   /* +2px over the panel's 7px row gap = a little more separation between the transport row and the cue/jump/loop pad */
+  .dp-snap { display:none; }   /* knob-snapshots row: hidden here; the mixer module's CSS reveals it in XL (:empty stays hidden without the module) */
+  .dp-pad-grid { flex:1 1 auto; min-width:0; display:flex; flex-wrap:wrap; gap:4px; align-content:center; }
+  .dp-pad-grid button { flex:1 1 calc(25% - 3px); min-width:30px; height:22px; padding:0 4px;
+    background:#1e232f; border:1px solid #2a3344; border-radius:var(--r-ctl); color:#9aa4b8; cursor:pointer;
+    font:var(--fw-bold) var(--fs-body) var(--mono); font-variant-numeric:tabular-nums; white-space:nowrap;
+    transition:background .1s,color .1s,border-color .1s,transform .05s; }
+  .dp-pad-grid button:hover { background:#272f3f; color:#eef2f8; border-color:#3d4a63; }
+  .dp-pad-grid button:active { transform:scale(.94); }
+  .dp-pad-grid button.cue[data-mode] { position:relative; }
+  .dp-pad-grid button.cue[data-mode]::after { content:attr(data-mode); position:absolute; top:1px; right:3px; font:var(--fw-bold) 7px var(--mono); letter-spacing:.02em; color:#0a0410; opacity:.75; }   /* per-cue WARP MODE code */
+  .dp-pad-grid button.cue[data-loop] { position:relative; }
+  .dp-pad-grid button.cue[data-loop]::before { content:attr(data-loop); position:absolute; top:1px; left:3px; font:var(--fw-bold) 7px var(--mono); letter-spacing:.02em; color:#0a0410; opacity:.75; }   /* per-cue LOOP length (bars) */
+  .dp-pad-grid button.cue[data-auto]::before { top:2px; left:2px; padding:0 2px; line-height:9px; border-radius:2px; background:#0a0410; color:#fff; opacity:.85; }   /* LOOP WHEN REACHED: the length tag goes dark */
+  .dp-pad-grid button.on   { background:var(--accent,#39d0d8); color:#06080c; border-color:transparent; }                      /* active loop */
+  /* LOOP TRIM: the lit pad of a RUNNING loop grows two slim end zones that move the loop a beat back / forward (app.js loopTrimZone
+     reads the same width: 20%, at most 22px). The exit, the common press, keeps the rest. Shift (CLEAR) hides them. */
+  .deckPanel.playing .dp-pad-grid button.loop.on { position:relative; }
+  body:not(.shift-cue) .deckPanel.playing .dp-pad-grid button.loop.on::before,
+  body:not(.shift-cue) .deckPanel.playing .dp-pad-grid button.loop.on::after {
+    position:absolute; top:0; bottom:0; width:min(20%, 22px); display:flex; align-items:center; justify-content:center; pointer-events:none;
+    font:var(--fw-bold) 12px var(--sans); line-height:1; color:rgba(6,8,12,.5); }
+  body:not(.shift-cue) .deckPanel.playing .dp-pad-grid button.loop.on::before { content:"\2039"; left:0; box-shadow:inset -1px 0 0 rgba(6,8,12,.18); }
+  body:not(.shift-cue) .deckPanel.playing .dp-pad-grid button.loop.on::after  { content:"\203A"; right:0; box-shadow:inset 1px 0 0 rgba(6,8,12,.18); }
+  /* a pad HELD down (hot-cue hold-to-play): a bright inset ring reads as pressed over any cue colour, and it stays
+     up for the whole hold - :active only lasts while the pointer is inside the button, and a CUP drag leaves it. */
+  .dp-pad-grid button.held { box-shadow:inset 0 0 0 2px rgba(255,255,255,.9); filter:brightness(1.12); }
+  .dp-pad-grid button.slot-empty { color:#39414f; background:#0e1118; border-color:#1a212e; cursor:pointer; }  /* empty hot-cue slot (solid border, just dimmer) — click to capture the playhead */
+  .dp-pad-grid button.slot-empty:hover { background:#141a26; color:#8794ab; border-color:#2c3850; }
+  /* a SET cue (user OR Serato) — solid colour fill, no border; background + text colour set inline so the two sources look identical */
+  .dp-pad-grid button.cue { border:0; font-weight:800; position:relative; }   /* clean solid fill, no border */
+  .dp-pad-grid button.cue:hover { filter:brightness(1.12); }
+  .dp-pad-grid button.cue:active { transform:scale(.94); }
+  /* while Shift is held, every set cue splits into two actions (the number hides): LEFT half = colour the section (a square,
+     filled when the tint is on), RIGHT half = delete the cue ("×"). A hairline divider down the middle makes the split read. */
+  body.shift-cue .dp-pad-grid button.cue { color:transparent !important; }   /* !important beats the inline text colour set in buildPad, so the number fully hides under the split */
+  /* both halves are built identically (same box, same icon size, same centering) so the two icons sit on the SAME level and
+     read at the SAME line weight - the glyphs are inline SVGs at one shared stroke-width, NOT mismatched unicode characters. */
+  body.shift-cue .dp-pad-grid button.cue::before,
+  body.shift-cue .dp-pad-grid button.cue::after {
+    content:""; position:absolute; top:0; bottom:0; width:50%; pointer-events:none;
+    background-color:rgba(0,0,0,.34); background-repeat:no-repeat; background-position:center; background-size:13px 13px; }
+  body.shift-cue .dp-pad-grid button.cue::before {            /* LEFT half: colour the section (outline square = off) */
+    left:0; border-radius:var(--r-ctl) 0 0 5px; box-shadow:inset -1px 0 0 rgba(255,255,255,.22);
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.4'%3E%3Crect x='5' y='5' width='14' height='14' rx='2.5'/%3E%3C/svg%3E"); }
+  body.shift-cue .dp-pad-grid button.cue.band-on::before {   /* tint ON -> a solid (filled) square at the same weight */
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23fff' stroke='%23fff' stroke-width='2.4' stroke-linejoin='round'%3E%3Crect x='5' y='5' width='14' height='14' rx='2.5'/%3E%3C/svg%3E"); }
+  body.shift-cue .dp-pad-grid button.cue::after {            /* RIGHT half: delete the cue (×, same stroke-width as the square) */
+    right:0; border-radius:0 5px 5px 0;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M5 5 19 19 M19 5 5 19'/%3E%3C/svg%3E"); }
+  .dp-pad-grid:empty::after { content:"no cue points"; color:#4d5567; font:var(--fw-bold) var(--fs-label) var(--sans); padding:3px 2px; }
+  /* mode switch — vertical 3-segment (Cues / Jump / Loop), stretches to the pad height */
+  .dp-pad-mode { flex:0 0 auto; display:flex; flex-direction:column; gap:3px; width:46px; }
+  /* Mode buttons (Cue/Jump/Loop) + the Grid toggle read at the OLD hover brightness at rest (the dim grey text made
+     them look inert), hover steps proportionally brighter, and Snap sits one notch above them all (user-tuned). */
+  .dp-pad-mode button { flex:1 1 0; min-height:13px; padding:0 4px;
+    background:#10131c; border:1px solid #20283600; border-color:#35415a; border-radius:var(--r-ctl); color:#b9c3d7; cursor:pointer;
+    font:var(--fw-bold) 8.5px var(--sans); letter-spacing:var(--track); text-transform:uppercase;
+    transition:background .1s,color .1s,border-color .1s; }
+  .dp-pad-mode button:hover { color:#e9eef7; border-color:#4a5a7a; }
+  .dp-pad-mode button.active { background:#292f3e; color:#eaf0f8; border-color:#44516c; }
+  /* GRID editor pads: word labels (ALIGN/UNDO/CANCEL/OK) in the app's sans - the pad grid's default mono suits cue
+     NUMBERS but reads terminal-ish on words. One class on all 8 so the editor is a single type system; the BPM
+     readout keeps tabular numerals (and its scrub cursor) via .gridBpm on top. NO hover styling on the editor pads
+     (user's call): the :hover neutralizer restates the rest state, and every rule below carries its own :hover
+     twin AFTER it (same specificity -> source order wins) so fills and status borders hold under the cursor. */
+  .dp-pad-grid button.gridPad { font:var(--fw-bold) var(--fs-label) var(--sans); }
+  .dp-pad-grid button.gridPad:hover { background:#1e232f; color:#9aa4b8; border-color:#2a3344; }
+  .dp-pad-grid button.gridBpm { font-variant-numeric:tabular-nums; cursor:ew-resize; font-weight:800; }
+  .dp-pad-grid input.gridBpmEdit { flex:0 0 auto; min-width:0; padding:0 2px; text-align:center; background:var(--surf-0); color:var(--text);
+    border:1px solid var(--gold-line); border-radius:var(--r-ctl); outline:none; font:800 var(--fs-label) var(--sans); font-variant-numeric:tabular-nums; }
+  .dp-pad-grid input.gridBpmEdit::selection { background:rgba(214,170,73,.35); }
+  /* stored-grid status = the BPM pad's actual border colour (an inset ring INSIDE the button border read as a double
+     border): ok = saved and matching, differs = clip left the saved grid, proposed = analyzer suggestion. */
+  /* WARP = Live's own clip button: pressed grey while the deck's copy is warped, released while it plays unwarped.
+     On an unwarped deck every other editor pad is disabled (dimmed), so the one live pad says why. */
+  .dp-pad-grid button.gridPad:disabled, .dp-pad-grid button.gridPad:disabled:hover { opacity:.35; cursor:default; background:#10131c; color:#b9c3d7; border-color:#35415a; }
+  .dp-pad-grid button.grid-ok, .dp-pad-grid button.grid-ok:hover { border-color:#2e7d4f; }
+  .dp-pad-grid button.grid-differs, .dp-pad-grid button.grid-differs:hover { border-color:#b28a3a; }
+  .dp-pad-grid button.grid-proposed, .dp-pad-grid button.grid-proposed:hover { border-color:#3a6fb2; }
+  /* OK + CANCEL are solid fills straight from the cue palette (green = keep and close, orange = restore baseline),
+     with the cue pads' slight-brighten hover - the ONLY editor pads with a hover effect (user's call). The
+     stored-grid status lives on the BPM border alone. */
+  .dp-pad-grid button.gridOk, .dp-pad-grid button.gridOk:hover { background:#4cbf5e; color:#0a0410; border-color:transparent; }
+  .dp-pad-grid button.gridCancel, .dp-pad-grid button.gridCancel:hover { background:#ef8b3f; color:#0a0410; border-color:transparent; }
+  .dp-pad-grid button.gridOk:hover, .dp-pad-grid button.gridCancel:hover { filter:brightness(1.12); }
+  /* Shift held -> the Cue mode pill becomes a "RESET" action (clear your cues + restore the Serato cues) */
+  .dp-pad-mode button[data-m="cue"] { position:relative; }
+  body.shift-cue .dp-pad-mode button[data-m="cue"] { color:transparent; background:#2a1414; border-color:#7a3b3b; }
+  body.shift-cue .dp-pad-mode button[data-m="cue"]::after { content:"RESET"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#ff8a8a; letter-spacing:var(--track); }
+
+  /* STEM DECK section (app.js buildStemStrip): the tool row (Acapella, Instrumental, the view, colour by stem), then one PAD
+     per stem. A stem pad IS a cue pad: 22 px, 4 px apart, rows of four with the lanes closed, one beside its lane when they are
+     open (placed by sizeStemRows). Solid in the stem's colour while it plays, dark while muted, its name kept in a quiet tint
+     so the row still says which stem it is. Beside an open lane a SOLO pill sits in the mode column; in the row of four
+     there is no room for it, so Shift+press solos and the pad says so while Shift is down (body.shift-cue). */
+  .dp-stems { flex:0 0 auto; display:flex; flex-direction:column; gap:7px; margin-top:2px; }   /* +2px like .dp-pad: a little more separation from the pads above */
+  .dp-stems.x:not(:has(.dps-tools)) { display:contents; }   /* S with the lanes open: nothing in flow, the pad rows sit beside their lanes */
+  .dps-tools { display:flex; gap:6px; height:22px; }
+  .dps-p, .dps-v { display:flex; align-items:center; justify-content:center; padding:0 9px; min-width:0; cursor:pointer;
+    background:#10131c; border:1px solid var(--grey-2); border-radius:var(--r-ctl); color:#c4cde0;
+    font:var(--fw-bold) 8.5px var(--sans); letter-spacing:var(--track); text-transform:uppercase; white-space:nowrap;
+    transition:background .1s,color .1s,border-color .1s,transform .05s; }
+  .dps-p:hover, .dps-v:hover { color:#eef2f9; border-color:#4a5a7a; }
+  .dps-p:active, .dps-v:active { transform:scale(.95); }
+  .dps-p.on, .dps-p.on:hover, .dps-v.on, .dps-v.on:hover { background:var(--gold-bg); color:var(--gold-text); border-color:var(--gold-line); }
+  .dps-v { flex:0 0 26px; padding:0; }
+  .dps-tint { margin-left:auto; }
+  .dps-v svg { width:14px; height:14px; }
+  .dps-pads { display:flex; flex-wrap:wrap; gap:4px; }
+  .dps-row { flex:0 1 calc(25% - 3px); min-width:0; height:22px; display:flex; }   /* four per row; a fifth never stretches across a row of its own */
+  .dps-pad, .dps-s { height:100%; min-width:0; padding:0 6px; cursor:pointer; position:relative;
+    font:var(--fw-bold) var(--fs-label) var(--sans); letter-spacing:var(--track); text-transform:uppercase; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis; transition:background .1s,color .1s,border-color .1s,transform .05s; }
+  .dps-pad { flex:1 1 auto; border-radius:var(--r-ctl); font-weight:800; background:var(--stem); color:#0a0410; border:1px solid transparent; }
+  .dps-pad:hover { filter:brightness(1.1); }
+  .dps-pad:active, .dps-s:active { transform:scale(.96); }
+  .dps-row.muted .dps-pad { background:#0e1118; border-color:color-mix(in srgb, var(--stem) 28%, #1f2633); color:color-mix(in srgb, var(--stem) 55%, #5e6678); filter:none; }
+  .dps-row.muted .dps-pad:hover { background:#141a26; }
+  .dps-row.none .dps-pad, .dps-row.none .dps-s { background:#0c0e14; border-color:#181d28; color:#3d4452; cursor:default; transform:none; filter:none; }
+  .dps-row.silent:not(.muted) .dps-pad::before { content:"-inf"; position:absolute; bottom:1px; right:3px; font:var(--fw-bold) 7px var(--mono); color:#0a0410; opacity:.8; }   /* the track's fader is down in Live (bottom corner: the solo S has the top) */
+  /* SOLO beside an open lane: a mode pill (the Cue / Jump / Loop pill) in the 46 px mode column, so the pad ends where the
+     cue pad grid ends and the row keeps the deck's two-column rhythm. Gold while on. */
+  .dps-s { flex:0 0 46px; padding:0 4px; border-radius:var(--r-ctl); background:#10131c; border:1px solid #35415a; color:#b9c3d7; font:var(--fw-bold) 8.5px var(--sans); letter-spacing:var(--track); }
+  .dps-s:hover { color:#e9eef7; border-color:#4a5a7a; }
+  .dps-s.on, .dps-s.on:hover { background:var(--gold-bg); border-color:var(--gold-line); color:var(--gold-text); }
+  .dp-stems:not(.x) .dps-s { display:none; }
+  .dp-stems.x .dps-row { gap:6px; }
+  /* soloed, in the row of four (no S square): a small S in the pad's corner, the cue pads' corner-tag type */
+  .dp-stems:not(.x) .dps-row.solo .dps-pad::after { content:"S"; position:absolute; top:1px; right:3px; font:var(--fw-bold) 7px var(--mono); color:#0a0410; opacity:.75; }
+  /* Shift held: where the SOLO pill exists (lanes open) it lights up, that is the whole indication; where it does not
+     (the row of four, a lane chip) the pad itself says SOLO in its own type, the way a cue pad splits into its Shift actions */
+  body.shift-cue .dp-stems.x .dps-row:not(.none) .dps-s { background:#1a2236; color:#eef2f9; border-color:#5a6d94; }
+  body.shift-cue .dp-stems:not(.x) .dps-row:not(.none) .dps-pad, body.shift-cue.waves-only .slc:not(.none), body.shift-cue:has(#rail.hidden) .slc:not(.none) { color:transparent !important; }
+  body.shift-cue .dp-stems:not(.x) .dps-row:not(.none) .dps-pad::after, body.shift-cue.waves-only .slc:not(.none)::after, body.shift-cue:has(#rail.hidden) .slc:not(.none)::after { content:"SOLO"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    background:rgba(0,0,0,.34); color:#fff; font:inherit; letter-spacing:inherit; line-height:1; opacity:1; }
+  body.shift-cue .slc:not(.none)::after { background:none; }   /* a chip is dark already; with the deck controls on screen the pads say it, so a chip keeps its name */
+  .dp-stems.off .dps-p, .dp-stems.off .dps-v { opacity:.5; pointer-events:none; }
+  .dp-stems.x .dps-pads { display:contents; }
+  .dp-stems.x .dps-row { position:absolute; left:14px; right:11px; }
+  body.decks-s .dps-row { height:18px; }
+  body.decks-s .dps-s { flex-basis:40px; }
+  /* lane chips: the stem's name on its lane (deck controls hidden, or the Stems view), a pad too */
+  #stemChipLayer { position:absolute; inset:0; pointer-events:none; z-index:5; overflow:hidden; }
+  #stemChipLayer > .slc, .slcRow { position:absolute; left:8px; }
+  .slcRow { display:flex; gap:4px; }
+  .slc { position:relative; display:inline-flex; align-items:center; justify-content:center; height:16px; min-width:44px; padding:0 7px; background:rgba(10,12,17,.78); border-radius:var(--r-ctl); cursor:pointer; pointer-events:auto;
+    color:color-mix(in srgb, var(--stem) 88%, #fff); font:var(--fw-bold) 9px var(--sans); letter-spacing:var(--track); text-transform:uppercase; white-space:nowrap; }
+  .slc:hover { background:rgba(10,12,17,.95); }
+  .slc.muted { color:var(--grey-3); }
+
+  /* GRID toggle - the beatgrid editor's button, living where SNAP lives: LEFT of it in the L preset, IN ITS PLACE in
+     XL (Snap only exists in L). Hidden until the server reports beatgrid-write capability (tick gw -> body.gridwrite)
+     and in S/M (no pad section to host the editor). Gold .on state = the editor is open (matches the overlay lines). */
+  .dp-tr .dp-gridbtn { display:none; }
+  body.gridwrite.decks-l .deckPanel .dp-gridbtn, body.gridwrite.decks-xl .deckPanel .dp-gridbtn {
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    margin-left:auto; flex:0 0 auto; width:46px; height:27px; padding:0 4px; line-height:1.25;
+    background:#10131c; border:1px solid #35415a; border-radius:var(--r-ctl); color:#b9c3d7; cursor:pointer;
+    font:var(--fw-bold) 8.5px var(--sans); letter-spacing:var(--track); text-transform:uppercase;
+    transition:background .1s,color .1s,border-color .1s; }
+  body.gridwrite.decks-l .deckPanel .dp-gridbtn:hover, body.gridwrite.decks-xl .deckPanel .dp-gridbtn:hover { color:#e9eef7; border-color:#4a5a7a; }
+  body.gridwrite .deckPanel .dp-gridbtn.on, body.gridwrite .deckPanel .dp-gridbtn.on:hover { background:var(--gold-bg); color:var(--gold-text); border-color:var(--gold-line); }
+  body.gridwrite.decks-l .deckPanel .dp-snapbtn { margin-left:0; }   /* Grid carries the right-end auto-gap; Snap follows it at the row gap */
+  .deckPanel.empty .dp-tr .dp-gridbtn { pointer-events:none; }
+  /* no track = no grid to edit (the click guard agrees) */
+  /* UNWARPED deck: the beat-dependent controls are inert (no grid to quantize to) - dim them so the state reads at a
+     glance. Clicks still land and explain themselves via status hints (the click guards agree). */
+  .deckPanel.unwarped .dp-bpm { color:#e0b04a; font-size:10.5px; letter-spacing:.06em; }   /* the UNWARPED label in the tempo's place: warning amber, persistent */
+  .deckPanel.unwarped .dp-pad-mode button[data-m="jump"],
+  .deckPanel.unwarped .dp-pad-mode button[data-m="loop"] { opacity:.35; }
+
+  /* SLIP toggle - M and up: the SAME pill as Grid / Perf, first of the right-end group (it carries the auto-gap, so Grid
+     and Perf follow it at the row gap). Gold .on = slip is on for this deck. S has no room and no loop pads.
+     Seen only with the loop pads (L / XL, .padloop); hidden it keeps its place so Grid and Perf never move. */
+  .dp-tr .dp-slipbtn { display:none; }
+  body.decks-m .deckPanel:not(.ctr) .dp-slipbtn, body.decks-l .deckPanel:not(.ctr) .dp-slipbtn, body.decks-xl .deckPanel:not(.ctr) .dp-slipbtn {
+    display:flex; align-items:center; justify-content:center; margin-left:auto; flex:0 1 40px; min-width:32px; height:27px; padding:0 4px;
+    background:#10131c; border:1px solid var(--grey-2); border-radius:var(--r-ctl); color:#c4cde0; cursor:pointer;
+    font:var(--fw-bold) 8.5px var(--sans); letter-spacing:var(--track); text-transform:uppercase;
+    transition:background .1s,color .1s,border-color .1s; }
+  body .deckPanel:not(.ctr) .dp-slipbtn:hover { background:#10131c; color:#eef2f9; border-color:#4a5a7a; }
+  body .deckPanel:not(.ctr) .dp-slipbtn.on, body .deckPanel:not(.ctr) .dp-slipbtn.on:hover { background:var(--gold-bg); color:var(--gold-text); border-color:var(--gold-line); }
+  body.decks-l .deckPanel:not(.ctr) .dp-snapbtn, body.gridwrite.decks-l .deckPanel:not(.ctr) .dp-gridbtn, body.gridwrite.decks-xl .deckPanel:not(.ctr) .dp-gridbtn { margin-left:0; flex-shrink:1; min-width:36px; }
+  .deckPanel.empty .dp-tr .dp-slipbtn { pointer-events:auto; }   /* slip is the deck slot's setting: live on an empty deck too */
+  body:not(.midi-stage):not(.midi-learn) .deckPanel:not(.padloop) .dp-tr .dp-slipbtn { visibility:hidden; pointer-events:none; }
+  body.decks-m:not(.midi-stage):not(.midi-learn) .deckPanel .dp-tr .dp-slipbtn { display:none; }   /* M has no loop pads; mapping mode shows it everywhere */
+
+  /* SNAP toggle - L preset only. A mode-pill twin at the right end of the transport row, the SAME HEIGHT as the
+     transport buttons (a shorter pill floated above the row's baseline and looked off-grid). Clicking it swaps the
+     whole pad section for the snapshot pads + MORPH (.snapmode on the panel); the button lights gold (.on) while
+     that mode is on and a second press is the way back. XL shows the snapshot row permanently and S/M have no pad section, so the button exists only in L. */
+  .dp-tr .dp-snapbtn { display:none; }   /* .dp-tr prefix outranks the generic .dp-tr button display rule */
+  body.decks-l .deckPanel .dp-snapbtn { display:flex; flex-direction:column; align-items:center; justify-content:center;
+    margin-left:auto; flex:0 0 auto; width:46px; height:27px; padding:0 4px; line-height:1.25;
+    background:#10131c; border:1px solid var(--grey-2); border-radius:var(--r-ctl); color:#c4cde0; cursor:pointer;
+    font:var(--fw-bold) 8.5px var(--sans); letter-spacing:var(--track); text-transform:uppercase;
+    transition:background .1s,color .1s,border-color .1s; }
+  body.decks-l .deckPanel .dp-snapbtn:hover { background:#10131c; color:#eef2f9; border-color:#4a5a7a; }
+  body.decks-l .deckPanel .dp-snapbtn.on, body.decks-l .deckPanel .dp-snapbtn.on:hover { background:var(--gold-bg); color:var(--gold-text); border-color:var(--gold-line); }
+  body.decks-l .deckPanel.snapmode .dp-pad { display:none; }   /* snapshots own the section; the .dp-snap reveal lives in mixer.css next to its XL rule */
+  .deckPanel:has(.dp-snap:empty) .dp-snapbtn { display:none !important; }   /* mixer module absent -> no snapshots to show */
+  .deckPanel.empty .dp-tr .dp-snapbtn { pointer-events:auto; }   /* snapshots are knob states - usable on an empty deck (like the XL row), so the toggle stays live inside the inert transport row */
+
+  /* responsive: shed detail as the panel gets shorter, ALWAYS keeping the visible rows fully inside the panel with their
+     9px top/bottom padding — nothing is ever clipped. Priority (kept longest -> dropped first): name > transport > pad
+     (cue/jump/loop) > minimap > len/rem times. Thresholds sit a few px above each tier's fit-height (measured heights:
+     head 18, times 13, mini ~26, tr 27, pad ~48, 7px gaps). Each row hides as a WHOLE (never a half-cut set of buttons).
+     NOTE: a container query can only style DESCENDANTS, never the .deckPanel container itself — the old rule that tried to
+     shrink .deckPanel padding here silently did nothing, so padding stays a clean constant.
+     PRIORITY (kept longest -> dropped first): name+BPM > len/rem/cue/KEY > minimap > transport > cue pad. The hiding is now
+     done in JS (sizeRailPanels) via .no-* classes above — the old @container max-height rules mis-measured these flex:1
+     panels and hid content even on tall lanes. */
+
+  /* ---- desktop app (Electron) chrome. All inert in a plain browser: -webkit-app-region is ignored there, and the
+     body.is-electron / chrome-* classes are only added by app.js when window.djDesktop exists. ---- */
+  /* Borderless: the header bar is the window's drag handle; interactive children opt back out so they stay usable. */
+  body.chrome-borderless header { -webkit-app-region:drag; }
+  body.chrome-borderless header button,
+  body.chrome-borderless header .stat,
+  body.chrome-borderless header input { -webkit-app-region:no-drag; }
+  /* macOS borderless keeps the native traffic-light buttons at top-left — pad the header so the title clears them. */
+  body.mac-traffic header { padding-left:80px; }
+  /* Windows/Linux borderless: native min/max/close are overlaid top-RIGHT (titleBarOverlay) — pad the header so the icon
+     row clears them. In FULLSCREEN the OS hides those overlay buttons, which would strand the icons ~140px from the
+     screen edge — so the pad collapses to the header's normal 16px, sliding on the deck-rail curve (same .3s + overshoot
+     as #rail / #settingsPanel). ONE-WAY ANIMATION, deliberately: the transition lives on the .is-fullscreen rule, so it
+     runs only on the way IN, where the buttons are already gone and the icons slide into free space. Leaving fullscreen
+     drops that rule (and with it the transition), so the pad SNAPS back to 140px — the OS puts its buttons back the
+     instant the transition starts, and animating out means 300ms of icons sitting underneath them. No startup flash
+     either: app.js adds win-overlay before first paint and is-fullscreen only ever flips on a real transition. */
+  body.win-overlay header { padding-right:140px; }
+  body.win-overlay.is-fullscreen header { padding-right:16px; transition:padding-right .3s cubic-bezier(.22, 1.2, .36, 1); }
+  /* The LIVE/OFFLINE status word inherits the status bar's monospace (ui-monospace -> Consolas/Cascadia on Windows), which
+     renders harshly at 10px uppercase there. Swap ONLY that word to the soft native UI sans on Windows; macOS keeps its
+     well-hinted SF Mono look untouched. Numeric status text stays monospace (tabular). is-win is set only in the packaged app. */
+  body.is-win #livePill #connstate { font-family:ui-sans-serif,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; letter-spacing:.4px; }
+
+  /* ---- "Waveforms only" (body.waves-only): just the lanes. Everything else is display:none - every panel keeps its own
+     state and comes back exactly as it was. #main fills the window (the lanes divide its height evenly; the deck-size
+     model is suspended in this view). #wavesCap is the hover cap: the window's drag handle (the header's app-region
+     role) plus lock / pin / exit, revealed by approaching the top edge. It is ALWAYS a drag region and only its look
+     fades - a drag region gets no hover events on Windows, so a strip that came and went on hover would flicker. ---- */
+  body.waves-only header, body.waves-only #rail, body.waves-only #railResize, body.waves-only #mixer,
+  body.waves-only #masterBar, body.waves-only #masterResize, body.waves-only #deckResize, body.waves-only #libPanel,
+  body.waves-only #settingsPanel, body.waves-only #statusbar { display:none !important; }
+  body.waves-only #main { height:auto !important; flex:1 1 auto !important; margin-bottom:0 !important; }
+  #wavesCap { position:fixed; top:0; left:0; right:0; height:32px; z-index:60; display:flex; align-items:center; justify-content:flex-end; gap:12px; padding:0 12px;
+    background:linear-gradient(rgba(8,9,13,.9), rgba(8,9,13,.55) 65%, rgba(8,9,13,0));   /* a transparent fade over the lanes, not a bar: a solid strip was tried (2026-09-06) and read as a crappy bar - the icons and the cursor's own arrival say where it is */
+    opacity:0; transition:opacity var(--t-slow); -webkit-app-region:drag; }
+  #wavesCap.show { opacity:1; transition:opacity var(--t-fast); }
+  #wavesCap .ico { -webkit-app-region:no-drag; }
+  #wavesCap .ico svg { width:16px; height:16px; }
+  #capCornersBtn { position:relative; left:1px; }   /* the L glyph's mass sits at its left edge; 1px right makes it read as evenly spaced with the icons after it (user-tuned) */
+  /* the switch veil (app.js wavesVeil): the page is hidden while the window changes shape between the two modes, so the
+     lanes are never seen stretched across the wrong window. The body background stays, so the window reads as a dark
+     rectangle resizing, then the lanes appear at their final size. */
+  body.waves-switching #app, body.waves-switching #wavesCap { visibility:hidden; }
+  /* the view's error line (no status bar there): bottom-left of the lanes, the status bar's red, gone with the message */
+  #wavesNote { position:fixed; left:12px; right:12px; bottom:8px; z-index:59; display:none; color:#ff5c5c; font-weight:700; font-size:12px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 1px 3px rgba(0,0,0,.9); pointer-events:none; }
+  body.waves-only #wavesNote.show { display:block; }
+
+  /* Live-connection status colours (Remote Script state) */
+  #settingsPanel #rsTitle.ok { color:#39d078; }
+  #settingsPanel #rsTitle.warn { color:#ffd166; }
+  #settingsPanel #rsTitle.bad { color:#ff8c6b; }
+
+  /* the central "Waiting for Live" install call-to-action */
+  .rs-hint { margin-top:16px; display:flex; flex-direction:column; align-items:center; gap:9px; }
+  .rs-hint .btn { padding:7px 14px; font-size:12px; }
+  .rs-hint-msg { color:var(--grey-4); font-size:12px; max-width:340px; line-height:1.5; }
