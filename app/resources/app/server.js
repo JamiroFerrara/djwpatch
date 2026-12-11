@@ -714,6 +714,26 @@ function findCues({ fp, filePath, name, durBeats }) {
   return rec.cues || {};
 }
 
+// The song's MASTER file in the stems' folder: the full mix named after the song, with or without " - Full". Its cues ARE the song's cues (the stems carry none).
+const STEM_WORD_RE = /(vocals?|vox|acapella|drums?|percussion|bass|others?|melody|instrumental|music|guitar|piano|keys|synth)/i;
+function masterBaseOf(file) {
+  return String(file || "").split(/[\\/]/).pop().replace(/\.[^.]+$/, "")
+    .replace(/\[[^\]]*\]/g, " ").replace(/\(([^)]*)\)/g, (m, x) => (STEM_WORD_RE.test(x) ? " " : m))
+    .replace(/_mvsep_.*$/i, "").replace(/^(\d{8,}-[0-9a-f]{6,}-)+/i, "").replace(/[_\s]+/g, " ").trim();
+}
+function masterFile(stemFiles, dirFiles) {
+  const stems = new Set((stemFiles || []).map(String));
+  const names = (stemFiles || []).map(masterBaseOf).filter(Boolean);
+  if (!names.length) return null;
+  let p = names[0];
+  for (const n of names.slice(1)) { let k = 0; while (k < p.length && k < n.length && p[k] === n[k]) k++; p = p.slice(0, k); }
+  const song = p.replace(/[\s._-]+$/, "").trim().toLowerCase();
+  if (song.length < 3) return null;
+  return (dirFiles || []).find((f) => {
+    if (stems.has(String(f)) || !/\.(wav|aif|aiff|mp3|flac|m4a)$/i.test(f)) return false;
+    return masterBaseOf(f).replace(/\s-\s*full$/i, "").toLowerCase() === song;
+  }) || null;
+}
 // Imported Serato cue slots (1..8) in BEATS, via the current warp map (parser: serato-cues.js).
 async function computeSeratoSlots(filePath, warpMarkers, beat0, totalBeats, warping) {
   const raw = await readSeratoMarkers(filePath);
@@ -1484,7 +1504,10 @@ async function buildStemTail(index, group, { meta, filePath, warpMarkers, beat0,
   const pab = sumHit ? { peaksMin: sumHit.peaksMin, peaksMax: sumHit.peaksMax, bandLow: sumHit.bandLow, bandMid: sumHit.bandMid, bandHigh: sumHit.bandHigh } : (sumPab(res.map((r) => r.pab)) || {});
   const facts = songFp && loudIndex[songFp] && loudIndex[songFp].mtime === mtime ? loudIndex[songFp] : null;   // the song's loudness + key, measured on the sum
   if (ctx && songFp && allAudio && (!sumHit || !facts)) ctx.stemSumWant = { songFp, files: real.map((m) => m.file), deckFiles: mem.map((m) => (m.fill ? null : m.file)), wm: warpMarkers, beat0, totalBeats, warping, cacheKey: sumHit ? null : sumKey, mtime };
-  if (ctx) { ctx.cueFp = songFp; ctx.cuePath = null; ctx.cueName = name; ctx.cueDur = totalBeats; ctx.clipName = clipName; ctx.seratoSlots = {}; }   // cuePath null: no single file stands for the song
+  const dir = real.length && real[0].file ? path.dirname(real[0].file) : null;   // the song's master (full mix) in the stems' folder: its Serato cues are the song's cues
+  const masterPath = dir ? masterFile(real.map((m) => m.file), fs.readdirSync(dir).map((n) => path.join(dir, n))) : null;
+  const masterSlots = masterPath ? await computeSeratoSlots(masterPath, warpMarkers, beat0, totalBeats, warping) : {};
+  if (ctx) { ctx.cueFp = songFp; ctx.cuePath = masterPath; ctx.cueName = name; ctx.cueDur = totalBeats; ctx.clipName = clipName; ctx.seratoSlots = masterSlots; }   // cueFp = the song's identity (cues stored against it); seratoSlots = the master's Serato cues, mapped on the leader's warp grid
   if (songFp) findCues({ fp: songFp, filePath: null, name, durBeats: totalBeats });
   const hotCues = mergedHotCues(index);
   let gainDb = null;
