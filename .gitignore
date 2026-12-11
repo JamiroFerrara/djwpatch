@@ -2,3 +2,12 @@
 *.7z
 $PLUGINSDIR/
 $R0/
+/app/
+!/app/resources/
+!/app/resources/app/
+/app/resources/app/**
+!/app/resources/app/djw-device.js
+!/app/resources/app/midi-maps/
+!/app/resources/app/midi-maps/djw-device.json
+!/app/resources/app/server.js
+!/app/resources/app/server-midi.js
