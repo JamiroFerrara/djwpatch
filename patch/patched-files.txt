@@ -4,3 +4,5 @@
 3d96ceca7c92977063eb898c890a97011236c8f6a7921d470bb99205214fdf1f  server.js
 NEW  djw-device.js
 NEW  midi-maps/djw-device.json
+15374cb358b81647a30e7d202851e35f7ee150f52711f9d78558f9973e71cd80  ui/app.js
+b5521703e120c987c10eb6a6486cd003ef5cd59cf8cab618dc985a01f5f6efb5  ui/app.css
