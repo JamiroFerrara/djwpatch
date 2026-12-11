@@ -1,4 +1,6 @@
-djw-device.js
-midi-maps/djw-device.json
-server-midi.js
-server.js
+# <original sha256 | NEW>  <path relative to resources/app>
+# NEW means the file must not exist in the installed app.
+889baa9c5773b73b2d0cbfade31ee31e29a28e1bcb0704bb44c6f26b6227f317  server-midi.js
+3d96ceca7c92977063eb898c890a97011236c8f6a7921d470bb99205214fdf1f  server.js
+NEW  djw-device.js
+NEW  midi-maps/djw-device.json

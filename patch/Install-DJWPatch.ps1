@@ -1,35 +1,10 @@
-<#
-.SYNOPSIS
-  Applies the DJWCues patch to an installed DJ Waveforms 1.47.34 (default install).
-
-.DESCRIPTION
-  Copies only the files listed in patched-files.txt from this repo's app/resources/app
-  into the installed app's resources/app. Before overwriting, it backs up the originals
-  and records which files were new, so -Restore can undo it exactly.
-
-  Refuses to run if the installed version is not 1.47.34 or DJ Waveforms is running.
-
-.PARAMETER InstallDir
-  Folder containing "DJ Waveforms.exe". Default: searched in the usual install locations.
-
-.PARAMETER DryRun
-  Print what would be copied; change nothing.
-
-.PARAMETER Restore
-  Undo the most recent patch from its backup folder.
-
-.PARAMETER Force
-  Proceed even if DJ Waveforms is running.
-
-.EXAMPLE
-  powershell -ExecutionPolicy Bypass -File .\Install-DJWPatch.ps1 -DryRun
-#>
+# Applies the DJWCues patch to an installed DJ Waveforms 1.47.34 (Windows).
+# Same logic as install-djw-patch.sh: checks every file against its original hash first.
 [CmdletBinding()]
 param(
   [string]$InstallDir,
   [switch]$DryRun,
-  [switch]$Restore,
-  [switch]$Force
+  [switch]$Restore
 )
 
 $ErrorActionPreference = 'Stop'
@@ -47,78 +22,80 @@ function Find-Install {
   foreach ($c in $candidates) {
     if (Test-Path -LiteralPath (Join-Path $c 'DJ Waveforms.exe')) { return $c }
   }
-  throw "DJ Waveforms not found in the default locations. Pass -InstallDir."
+  throw 'DJ Waveforms not found in the default locations. Pass -InstallDir.'
 }
 
 if (-not $InstallDir) { $InstallDir = Find-Install }
 $InstallDir = (Resolve-Path -LiteralPath $InstallDir).Path
 $TargetApp = Join-Path $InstallDir 'resources\app'
-$BackupRoot = Join-Path $InstallDir 'djw-patch-backup'
+$BackupRoot = Join-Path $env:USERPROFILE 'djw-patch-backup'
 
-if (-not (Test-Path -LiteralPath (Join-Path $InstallDir 'DJ Waveforms.exe'))) {
-  throw "No 'DJ Waveforms.exe' in $InstallDir"
+if (-not (Test-Path -LiteralPath (Join-Path $TargetApp 'package.json'))) {
+  throw "No resources\app\package.json under $InstallDir"
 }
+
+$entries = Get-Content -LiteralPath $Manifest |
+  Where-Object { $_ -and -not $_.StartsWith('#') } |
+  ForEach-Object { $p = $_ -split '\s+', 2; [pscustomobject]@{ Hash = $p[0]; Rel = $p[1] } }
 
 if (-not $Restore) {
   $pkg = Get-Content -LiteralPath (Join-Path $TargetApp 'package.json') -Raw | ConvertFrom-Json
-  if ($pkg.version -ne $ExpectedVersion) {
-    throw "Installed version is $($pkg.version); this patch targets $ExpectedVersion."
-  }
-}
+  if ($pkg.version -ne $ExpectedVersion) { throw "Installed version is $($pkg.version), need $ExpectedVersion." }
+  if (Get-Process -Name 'DJ Waveforms' -ErrorAction SilentlyContinue) { throw 'DJ Waveforms is running. Quit it first.' }
 
-if (-not $Force -and (Get-Process -Name 'DJ Waveforms' -ErrorAction SilentlyContinue)) {
-  throw 'DJ Waveforms is running. Close it, or pass -Force.'
-}
+  foreach ($e in $entries) {
+    $dest = Join-Path $TargetApp $e.Rel
+    if ($e.Hash -eq 'NEW') {
+      if (Test-Path -LiteralPath $dest) { throw "Unexpected existing file: $($e.Rel)" }
+    } else {
+      if (-not (Test-Path -LiteralPath $dest)) { throw "Missing file: $($e.Rel)" }
+      $h = (Get-FileHash -Algorithm SHA256 -LiteralPath $dest).Hash.ToLower()
+      if ($h -ne $e.Hash) { throw "File differs from original: $($e.Rel)" }
+    }
+  }
 
-if ($Restore) {
-  $last = Get-ChildItem -LiteralPath $BackupRoot -Directory -ErrorAction Stop | Sort-Object Name | Select-Object -Last 1
-  $newList = Join-Path $last.FullName 'created.txt'
-  $created = @()
-  if (Test-Path -LiteralPath $newList) { $created = Get-Content -LiteralPath $newList }
-  $files = Get-ChildItem -LiteralPath $last.FullName -Recurse -File | Where-Object { $_.Name -ne 'created.txt' }
-  foreach ($f in $files) {
-    $rel = $f.FullName.Substring($last.FullName.Length + 1)
-    $dest = Join-Path $TargetApp $rel
-    Write-Host "restore $rel"
-    if (-not $DryRun) { New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null; Copy-Item -LiteralPath $f.FullName -Destination $dest -Force }
+  $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+  $backup = Join-Path $BackupRoot $stamp
+  $created = New-Object System.Collections.Generic.List[string]
+  foreach ($e in $entries) {
+    $src = Join-Path $SourceApp $e.Rel
+    $dest = Join-Path $TargetApp $e.Rel
+    if (-not (Test-Path -LiteralPath $src)) { throw "Repo missing: $($e.Rel)" }
+    if ($e.Hash -eq 'NEW') {
+      Write-Host "add    $($e.Rel)"; $created.Add($e.Rel)
+    } else {
+      Write-Host "update $($e.Rel)"
+      if (-not $DryRun) {
+        $bk = Join-Path $backup $e.Rel
+        New-Item -ItemType Directory -Force -Path (Split-Path $bk) | Out-Null
+        Copy-Item -LiteralPath $dest -Destination $bk -Force
+      }
+    }
+    if (-not $DryRun) {
+      New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
+      Copy-Item -LiteralPath $src -Destination $dest -Force
+    }
   }
-  foreach ($rel in $created) {
-    $dest = Join-Path $TargetApp $rel
-    Write-Host "remove $rel"
-    if (-not $DryRun -and (Test-Path -LiteralPath $dest)) { Remove-Item -LiteralPath $dest -Force }
+  if (-not $DryRun) {
+    New-Item -ItemType Directory -Force -Path $backup | Out-Null
+    $created | Set-Content -LiteralPath (Join-Path $backup 'created.txt')
   }
-  Write-Host "restored from $($last.Name)$(if ($DryRun) { ' (dry run)' })"
+  Write-Host "$(if ($DryRun) { 'dry run: ' })$($entries.Count) files; backup: $backup"
   return
 }
 
-$files = Get-Content -LiteralPath $Manifest | Where-Object { $_ -and -not $_.StartsWith('#') }
-$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$backup = Join-Path $BackupRoot $stamp
-$created = New-Object System.Collections.Generic.List[string]
-
-foreach ($rel in $files) {
-  $src = Join-Path $SourceApp $rel
-  $dest = Join-Path $TargetApp $rel
-  if (-not (Test-Path -LiteralPath $src)) { throw "Manifest entry missing from repo: $rel" }
-  if (Test-Path -LiteralPath $dest) {
-    Write-Host "update $rel"
-    if (-not $DryRun) {
-      $bk = Join-Path $backup $rel
-      New-Item -ItemType Directory -Force -Path (Split-Path $bk) | Out-Null
-      Copy-Item -LiteralPath $dest -Destination $bk -Force
-    }
-  } else {
-    Write-Host "add    $rel"
-    $created.Add($rel)
-  }
-  if (-not $DryRun) {
-    New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
-    Copy-Item -LiteralPath $src -Destination $dest -Force
+$last = Get-ChildItem -LiteralPath $BackupRoot -Directory -ErrorAction Stop | Sort-Object Name | Select-Object -Last 1
+$files = Get-ChildItem -LiteralPath $last.FullName -Recurse -File | Where-Object { $_.Name -ne 'created.txt' }
+foreach ($f in $files) {
+  $rel = $f.FullName.Substring($last.FullName.Length + 1)
+  Write-Host "restore $rel"
+  if (-not $DryRun) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $TargetApp $rel) -Force }
+}
+$createdList = Join-Path $last.FullName 'created.txt'
+if (Test-Path -LiteralPath $createdList) {
+  foreach ($rel in (Get-Content -LiteralPath $createdList)) {
+    Write-Host "remove $rel"
+    if (-not $DryRun) { Remove-Item -LiteralPath (Join-Path $TargetApp $rel) -Force -ErrorAction SilentlyContinue }
   }
 }
-
-if (-not $DryRun) {
-  New-Item -ItemType Directory -Force -Path $backup | Out-Null
-  $created | Set-Content -LiteralPath (Join-Path $backup 'created.txt')
-}
-Write-Host "patched $($files.Count) files$(if ($DryRun) { ' (dry run)' }); backup: $backup"
+Write-Host "restored from $($last.Name)"
