@@ -1,0 +1,32 @@
+{
+  "format": "djwf-midi-1",
+  "name": "DJWCues device (virtual controller)",
+  "author": "DJ Waveforms",
+  "device": {
+    "match": ""
+  },
+  "_readme": [
+    "Built-in map for DJWCues devices. Each DJWCues device is one controller on its track's deck:",
+    "CC n = the device's parameter n (Device On excluded, value scaled 0-127). deck1.* here means",
+    "the device's own deck: deck1.play on a device whose track is deck 3 drives deck 3.",
+    "Edit with care: this map is read-only from the MIDI manager; copy it to make a custom one."
+  ],
+  "controls": [
+    { "in": "ch1.cc.0", "do": "deck1.play" },
+    { "in": "ch1.cc.1", "do": "deck1.stop" },
+    { "in": "ch1.cc.2", "do": "deck1.cue" },
+    { "in": "ch1.cc.3", "do": "deck1.hotcue1" },
+    { "in": "ch1.cc.4", "do": "deck1.hotcue2" },
+    { "in": "ch1.cc.5", "do": "deck1.hotcue3" },
+    { "in": "ch1.cc.6", "do": "deck1.hotcue4" },
+    { "in": "ch1.cc.7", "do": "deck1.jump.back" },
+    { "in": "ch1.cc.8", "do": "deck1.jump.fwd" },
+    { "in": "ch1.cc.9", "do": "deck1.loop.toggle" },
+    { "in": "ch1.cc.10", "do": "deck1.loop.halve" },
+    { "in": "ch1.cc.11", "do": "deck1.loop.double" },
+    { "in": "ch1.cc.12", "do": "deck1.key-" },
+    { "in": "ch1.cc.13", "do": "deck1.key+" },
+    { "in": "ch1.cc.14", "do": "deck1.keyreset" },
+    { "in": "ch1.cc.15", "do": "deck1.volume" }
+  ]
+}
